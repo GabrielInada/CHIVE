@@ -14,7 +14,7 @@
  */
 
 import {
-  createSingleCategoryGlobalFilter,
+  focusGlobalFilterOnToken,
   excludeTokenFromFilter,
   getTokenFilterState,
   isShowOnlyThisRedundant,
@@ -57,7 +57,7 @@ export function createGlobalFilterActions({
 
   return {
     onAddToGlobalFilter: action((column, token) => mergeIncludeTokenIntoFilter(globalFilter, column, token)),
-    onFocusGlobalFilter: action((column, token) => createSingleCategoryGlobalFilter(column, token)),
+    onFocusGlobalFilter: action((column, token) => focusGlobalFilterOnToken(globalFilter, column, token)),
     onExcludeGlobalFilter: action((column, token) => excludeTokenFromFilter(globalFilter, column, token)),
     onRemoveFromGlobalFilter: action((column, token) => removeIncludeTokenFromFilter(globalFilter, column, token)),
     onBringBackGlobalFilter: action((column, token) => removeExcludeTokenFromFilter(globalFilter, column, token)),

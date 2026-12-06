@@ -27,14 +27,14 @@ beforeEach(() => {
 afterEach(() => unsubscribe?.());
 
 describe('independent panel placements', () => {
-	it('defaults to frozen; widens from the full source without changing the sidebar or another slot', () => {
+	it('follows on drop and widens from the full source while a frozen slot keeps its rows', () => {
 		const original = state.getChartSnapshot(chartId);
 		expect(original.sourceDatasetId).toBe('source-a');
-		expect(placement().followGlobalFilter).toBe(false);
-		follow();
+		expect(placement().followGlobalFilter).toBe(true);
+		follow(false, 'slot-2');
 		filter({ rules: [] });
 		expect(placement().snapshot.dataSnapshot).toEqual(rows);
-		expect(placement('slot-2').snapshot).toBe(original);
+		expect(placement('slot-2').snapshot.dataSnapshot).toEqual([rows[0]]);
 		expect(original.dataSnapshot).toEqual([rows[0]]);
 		expect(placement().snapshot.dataSnapshot).not.toBe(state.getActiveDataset().rows);
 		expect(placement().snapshot.dataSnapshot[0]).not.toBe(state.getActiveDataset().rows[0]);
@@ -80,7 +80,7 @@ describe('independent panel placements', () => {
 	});
 
 	it('refreshes current column formats while retaining saved chart settings and local filters', () => {
-		follow();
+		follow(false, 'slot-2');
 		const config = placement().snapshot.config;
 		state.updateActiveDatasetConfig({ bar: { ...state.getActiveDataset().chartConfig.bar, color: '#ff0000', customTitle: 'Later title' } });
 		expect(placement().snapshot.config).toBe(config);
@@ -113,7 +113,7 @@ describe('independent panel placements', () => {
 	});
 
 	it('atomically swaps the complete placements even with the same chart ID', () => {
-		follow();
+		follow(false, 'slot-2');
 		filter(category('South'));
 		const observed = [];
 		unsubscribe = state.onStateChange(state.STATE_EVENTS.PANEL_BLOCK_SLOT_ASSIGNED, () => {
@@ -131,13 +131,55 @@ describe('independent panel placements', () => {
 
 	it.each(['replace', 'clear', 'template', 'chart', 'block'])('cleans captures on %s', action => {
 		follow(true, 'slot-2');
-		if (action === 'replace') state.assignChartToPanelBlockSlot(blockId, 'slot-2', chartId);
+		if (action === 'replace') {
+			const missing = state.addChartSnapshot({ name: 'Unavailable', sourceDatasetId: 'removed', dataSnapshot: [rows[0]] });
+			state.assignChartToPanelBlockSlot(blockId, 'slot-2', missing);
+			expect(placement('slot-2')).toMatchObject({ followGlobalFilter: false, sourceStatus: 'missing' });
+		}
 		if (action === 'clear') state.assignChartToPanelBlockSlot(blockId, 'slot-2', null);
 		if (action === 'template') state.setPanelBlockTemplate(blockId, 'template-single');
 		if (action === 'chart') state.removeChartSnapshot(chartId);
 		if (action === 'block') state.removePanelBlock(blockId);
 		expect(state.getPanelBlocks().find(block => block.id === blockId)?.placements?.['slot-2']).toBeUndefined();
 		if (action === 'replace') expect(placement('slot-2').snapshot.dataSnapshot).toEqual([rows[0]]);
+	});
+
+	it('captures at drop time and preserves a frozen comparison on same-chart re-drop', () => {
+		filter(category('East'));
+		state.assignChartToPanelBlockSlot(blockId, 'slot-1', null);
+		state.assignChartToPanelBlockSlot(blockId, 'slot-1', chartId);
+		expect(placement().snapshot.dataSnapshot).toEqual([rows[2]]);
+		follow(false);
+		filter(category('South'));
+		const listener = vi.fn();
+		unsubscribe = state.onStateChange(state.STATE_EVENTS.PANEL_BLOCK_SLOT_ASSIGNED, listener);
+		state.assignChartToPanelBlockSlot(blockId, 'slot-1', chartId);
+		expect(listener).not.toHaveBeenCalled();
+		expect(placement().followGlobalFilter).toBe(false);
+		expect(placement().snapshot.dataSnapshot).toEqual([rows[2]]);
+	});
+
+	it('restores a legacy slot without a placement as frozen alongside a new follower', () => {
+		const saved = state.getState();
+		delete saved.panel.blocks[0].placements['slot-1'];
+		state.applyStateSnapshot(saved);
+		filter(category('East'));
+		expect(placement().followGlobalFilter).toBe(false);
+		expect(placement().snapshot.dataSnapshot).toEqual([rows[0]]);
+		expect(placement('slot-2').followGlobalFilter).toBe(true);
+		expect(placement('slot-2').snapshot.dataSnapshot).toEqual([rows[2]]);
+	});
+
+	it('counts following and frozen placements only for the filtered source', () => {
+		const listener = vi.fn();
+		unsubscribe = state.onStateChange(state.STATE_EVENTS.PANEL_PLACEMENTS_UPDATED, listener);
+		follow(false, 'slot-2');
+		expect(listener).toHaveBeenLastCalledWith({ count: 1 });
+		filter(category('East'));
+		expect(listener).toHaveBeenLastCalledWith({ count: 1, frozenCount: 1, filterDatasetId: 'source-a' });
+		follow(false);
+		filter(category('South'));
+		expect(listener).toHaveBeenLastCalledWith({ count: 0, frozenCount: 2, filterDatasetId: 'source-a' });
 	});
 
 	it('reconciles live and missing sources before the single hydration event without mutating its input', () => {

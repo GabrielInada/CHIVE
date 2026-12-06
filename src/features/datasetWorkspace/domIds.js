@@ -8,6 +8,7 @@ export const VIEW_IDS = {
 	emptyState: 'empty-state',
 	dataState: 'data-state',
 	resultTabs: 'result-tabs',
+	filterStrip: 'global-filter-strip',
 	tableContainer: 'table-container',
 	statsContainer: 'container-stats',
 	categoricalStatsContainer: 'container-cat-stats',

@@ -9,9 +9,10 @@
  *
  * @typedef {import('../types.js').Dataset} Dataset
  * @typedef {import('../types.js').ShownDataset} ShownDataset
+ * @typedef {import('../types.js').GlobalFilter} GlobalFilter
  */
 
-import { renderDatasetWorkspace } from '../features/datasetWorkspace/workspaceView.js';
+import { renderDatasetWorkspace, previewDatasetWorkspace } from '../features/datasetWorkspace/workspaceView.js';
 import { renderFileList } from '../features/datasetWorkspace/views/fileListView.js';
 import { renderEmptyState } from '../features/datasetWorkspace/views/emptyWorkspaceView.js';
 import { renderCharts } from '../features/datasetWorkspace/views/chartsView.js';
@@ -31,6 +32,8 @@ import {
 import {
 	renderSidebarPanel,
 	renderCanvasPanel,
+	previewPanelPlacements,
+	restorePanelPlacements,
 } from '../features/panel/panelController.js';
 import {
 	getLoadedDatasets,
@@ -41,6 +44,9 @@ import {
 } from '../features/datasetWorkspace/datasetController.js';
 import { syncSidebarToTab } from './uiManager.js';
 import { recordDiagnosticError } from '../services/diagnostics.js';
+import { t } from '../services/i18nService.js';
+import { showFeedback } from '../ui/feedback.js';
+import { throttle } from '../utils/throttle.js';
 
 // State events repaint through one animation-frame scheduler. "Full wins":
 // scheduleFullRefresh() subsumes dirty regions in the same frame. The
@@ -186,6 +192,17 @@ export function setupStateSubscriptions() {
 	onStateChange(STATE_EVENTS.COLUMN_SELECTION_CHANGED, onColumnsUpdated);
 	onStateChange(STATE_EVENTS.DATASET_COLUMNS_CHANGED, onColumnsUpdated);
 	onStateChange(STATE_EVENTS.DATASET_CONFIG_UPDATED, onConfigUpdated);
+	onStateChange(STATE_EVENTS.PANEL_PLACEMENTS_UPDATED, ({ filterDatasetId, count, frozenCount }) => {
+		if (!filterDatasetId) return;
+		const dataset = getActiveDataset();
+		if (dataset?.id !== filterDatasetId || dataset.chartConfig.activeTab !== 'panel') return;
+		let message = t('chive-panel-filter-no-charts', dataset.name);
+		if (count && frozenCount) message = t('chive-panel-filter-updated-frozen', dataset.name, count, frozenCount);
+		else if (count) message = t('chive-panel-filter-updated', dataset.name, count);
+		else if (frozenCount) message = t('chive-panel-filter-frozen', dataset.name, frozenCount);
+		// Slider keys and quick checkbox clicks each commit, so one notice tracks the latest counts.
+		showFeedback(message, undefined, { key: 'panel-filter' });
+	});
 	onStateChange(STATE_EVENTS.STATE_HYDRATED, scheduleFullRefresh);
 	onStateChange(
 		STATE_EVENTS.PREVIEW_ROWS_CHANGED,
@@ -213,6 +230,78 @@ export function livePreviewRender() {
 	const shown = deriveActiveShownDataset();
 	if (!shown) return;
 	renderCharts(shown, updateDatasetConfig);
+}
+
+// A moving filter control previews like the color picker: nothing is written,
+// so no event, save or placement capture runs until the change commits. The
+// frame lets a keyboard step, whose change follows its input in the same task,
+// cancel the preview before it draws; the throttle matches the live preview.
+const FILTER_PREVIEW_INTERVAL_MS = 120;
+let pendingFilterPreview = null;
+let filterPreviewFrame = null;
+const renderFilterPreviewThrottled = throttle(renderFilterPreview, FILTER_PREVIEW_INTERVAL_MS);
+
+/** @private */
+function renderFilterPreview() {
+	const preview = pendingFilterPreview;
+	const dataset = getActiveDataset();
+	if (!preview || dataset?.id !== preview.datasetId) return;
+	try {
+		const shown = deriveShownDataset({
+			...dataset,
+			chartConfig: { ...dataset.chartConfig, globalFilter: preview.filter },
+		});
+		previewDatasetWorkspace(shown, {
+			previewRows: getPreviewRows(),
+			onDatasetConfigChange: patch => commitDatasetConfig(dataset.id, patch),
+		});
+		if (dataset.chartConfig.activeTab === 'panel') previewPanelPlacements(dataset.id, shown.rows, dataset.columns);
+	} catch (err) {
+		reportRefreshError(err);
+	}
+}
+
+/** @private */
+function cancelFilterPreview() {
+	if (filterPreviewFrame !== null) window.cancelAnimationFrame(filterPreviewFrame);
+	filterPreviewFrame = null;
+	renderFilterPreviewThrottled.cancel();
+	pendingFilterPreview = null;
+}
+
+/**
+ * Draw the visible views from a moving filter control's unsaved filter.
+ * `null` ends a preview that never committed and redraws from the stored filter.
+ *
+ * @param {string} datasetId - The dataset the control belongs to.
+ * @param {GlobalFilter | null} filter
+ */
+export function previewGlobalFilter(datasetId, filter) {
+	if (!filter) {
+		cancelFilterPreview();
+		scheduleRegion(RENDER_REGIONS.workspace);
+		restorePanelPlacements();
+		return;
+	}
+	pendingFilterPreview = { datasetId, filter };
+	if (filterPreviewFrame !== null) return;
+	filterPreviewFrame = window.requestAnimationFrame(() => {
+		filterPreviewFrame = null;
+		renderFilterPreviewThrottled();
+	});
+}
+
+/**
+ * A commit replaces any pending preview and writes only to the dataset whose
+ * view sent it, in case the active dataset changed since that render.
+ *
+ * @private
+ * @param {string} datasetId
+ * @param {Object} patch
+ */
+function commitDatasetConfig(datasetId, patch) {
+	cancelFilterPreview();
+	if (getActiveDataset()?.id === datasetId) updateDatasetConfig(patch);
 }
 
 /**
@@ -245,7 +334,8 @@ function renderActiveDatasetWorkspace(shown, previewRows) {
 		previewRows,
 		onPreviewRowsChange: updatePreviewRows,
 		onColumnSelectionChange: setActiveDatasetColumnSelection,
-		onDatasetConfigChange: updateDatasetConfig,
+		onDatasetConfigChange: patch => commitDatasetConfig(shown.dataset.id, patch),
+		onGlobalFilterPreview: filter => previewGlobalFilter(shown.dataset.id, filter),
 		onColumnCurrencyChange: (name, options) => setDatasetColumnCurrency(shown.dataset.id, name, options),
 	});
 }

@@ -28,6 +28,33 @@ afterEach(() => {
 });
 
 describe('openGlobalFilterDialog (multi-rule)', () => {
+	it('focuses the requested rule and keeps a newly added rule in the cancellable draft', async () => {
+		const initialFilter = { rules: [{ column: 'region', include: ['v:North'] }, { column: 'age', operator: 'eq', value: 18 }] };
+		const args = { rows, allColumns, numericColumns, translate, initialFilter };
+		const edit = openGlobalFilterDialog({ ...args, focusRuleIndex: 1 });
+		expect(document.activeElement).toBe(document.querySelectorAll('.gf-rule-column')[1]);
+		document.querySelector('.gf-cancel').click();
+		await edit;
+		const add = openGlobalFilterDialog({ ...args, addRule: true });
+		expect(document.querySelectorAll('.gf-rule-column')).toHaveLength(3);
+		expect(document.activeElement).toBe(document.querySelectorAll('.gf-rule-column')[2]);
+		expect(document.activeElement.value).toBe('');
+		document.querySelector('.gf-cancel').click();
+		expect((await add).filter).toBeNull();
+		expect(initialFilter.rules).toHaveLength(2);
+	});
+
+	it('opens an exclude-only rule with its effective checked values and batches edits until Apply', async () => {
+		const initialFilter = { rules: [{ column: 'region', include: [], exclude: ['v:North'] }] };
+		const edit = openGlobalFilterDialog({ rows, allColumns, numericColumns, translate, initialFilter, focusRuleIndex: 0 });
+		expect(document.querySelector('[data-token="v:North"]').checked).toBe(false);
+		const south = document.querySelector('[data-token="v:South"]');
+		expect(south.checked).toBe(true);
+		south.click();
+		expect(initialFilter.rules[0].exclude).toEqual(['v:North']);
+		document.querySelector('.gf-apply').click();
+		expect((await edit).filter.rules[0]).toMatchObject({ include: [], exclude: ['v:North', 'v:South'] });
+	});
 	it('associates numeric and categorical fields with tappable labels', () => {
 		openGlobalFilterDialog({
 			rows, allColumns, numericColumns, translate,

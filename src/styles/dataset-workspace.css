@@ -87,73 +87,202 @@
   color: var(--accent);
 }
 
-.global-filter-trigger {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-3);
-  border: 1.5px solid var(--accent);
-  background: var(--surface);
-  color: var(--accent);
-  border-radius: var(--radius-pill);
-  padding: var(--space-3) 14px;
-  font-family: var(--font-mono);
-  font-size: var(--font-size-ui);
-  font-weight: 600;
-  cursor: pointer;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
-  transition: background var(--dur-fast), color var(--dur-fast), box-shadow var(--dur-fast);
+.filter-strip {
+    margin-bottom: var(--space-8);
+    padding: var(--space-3) var(--space-5);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
 }
 
-.global-filter-trigger[hidden] {
-  display: none;
+.filter-strip-header,
+.filter-rule-header {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
 }
 
-.global-filter-trigger:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
+.filter-strip-header {
+    flex-wrap: wrap;
 }
 
-.global-filter-trigger:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--accent) 8%, transparent);
-  box-shadow: 0 2px 6px color-mix(in srgb, var(--accent) 15%, transparent);
+.filter-strip-header h2 {
+    min-width: 0;
+    font-size: var(--font-size-body);
 }
 
-.global-filter-trigger.active,
-.global-filter-trigger[data-active="true"] {
-  background: var(--accent);
-  color: var(--surface);
-  border-color: var(--accent);
+.filter-strip-toggle,
+.filter-strip-more,
+.filter-rule-header button {
+    border: 0;
+    background: transparent;
+    color: var(--accent);
+    font: inherit;
+    cursor: pointer;
 }
 
-.global-filter-trigger.active:hover:not(:disabled),
-.global-filter-trigger[data-active="true"]:hover:not(:disabled) {
-  background: var(--accent);
-  filter: brightness(1.1);
+.filter-strip-toggle {
+    text-align: start;
+    overflow-wrap: anywhere;
 }
 
-.global-filter-trigger-icon {
-  width: 14px;
-  height: 14px;
-  flex-shrink: 0;
+.filter-strip-toggle:disabled {
+    color: var(--text);
+    cursor: default;
 }
 
-.global-filter-trigger-badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 var(--space-2);
-  border-radius: var(--radius-pill);
-  background: var(--surface);
-  color: var(--accent);
-  font-size: var(--font-size-xs);
-  font-weight: 700;
-  line-height: 1;
+.filter-strip-toggle:not(:disabled)::before {
+    content: '';
+    display: inline-block;
+    width: 0.5em;
+    height: 0.5em;
+    margin-inline-end: var(--space-3);
+    border: solid currentColor;
+    border-width: 0 2px 2px 0;
+    transform: rotate(-45deg);
 }
 
-.global-filter-trigger-badge[hidden] {
-  display: none;
+.filter-strip-toggle[aria-expanded='true']::before {
+    transform: translateY(-0.15em) rotate(45deg);
+}
+
+.filter-strip-count,
+.filter-range-value {
+    font: var(--font-size-ui) var(--font-mono);
+    font-variant-numeric: tabular-nums;
+}
+
+.filter-strip-add {
+    margin-inline-start: auto;
+    padding: var(--space-2) var(--space-5);
+    border-radius: var(--radius-pill);
+    font: inherit;
+    cursor: pointer;
+}
+
+.filter-strip-cards:not([hidden]) {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+    align-items: start;
+    gap: var(--space-3);
+    margin-top: var(--space-3);
+}
+
+.filter-rule-card {
+    min-width: 0;
+    padding: var(--space-3) var(--space-5);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--bg);
+}
+
+.filter-rule-header strong {
+    flex: 1;
+    overflow-wrap: anywhere;
+}
+
+.filter-rule-header button {
+    min-width: 28px;
+    min-height: 28px;
+    font-size: 1rem;
+}
+
+.filter-rule-edit {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.filter-rule-edit::before {
+    content: '';
+    flex: none;
+    width: 18px;
+    height: 18px;
+    background: currentColor;
+    mask: url('../icons/settings.svg') center / contain no-repeat;
+    pointer-events: none;
+    forced-color-adjust: none;
+}
+
+.filter-category-list {
+    max-height: 10rem;
+    overflow: auto;
+    accent-color: var(--accent);
+}
+
+.filter-category-list label {
+    min-height: 26px;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+}
+
+.filter-strip-more {
+    min-height: 28px;
+    text-decoration: underline;
+}
+
+.filter-range {
+    display: grid;
+    position: relative;
+    align-items: center;
+    height: 32px;
+}
+
+.filter-range input {
+    grid-area: 1 / 1;
+    width: 100%;
+    accent-color: var(--accent);
+}
+
+.filter-range-pair::before {
+    content: '';
+    position: absolute;
+    inset-inline: 9px;
+    height: 4px;
+    background: linear-gradient(to right, var(--border) var(--range-start, 0%), var(--accent) var(--range-start, 0%) var(--range-end, 100%), var(--border) var(--range-end, 100%));
+    /* The drawn track sits behind the thumbs and never takes their presses. */
+    pointer-events: none;
+}
+
+.filter-range-pair input {
+    z-index: 1;
+    appearance: none;
+    background: transparent;
+    pointer-events: none;
+}
+
+.filter-range-pair input::-webkit-slider-thumb {
+    appearance: none;
+    width: 18px;
+    height: 18px;
+    border: 2px solid var(--surface);
+    border-radius: 50%;
+    background: var(--accent);
+    pointer-events: auto;
+    cursor: pointer;
+}
+
+.filter-range-pair input::-moz-range-thumb {
+    width: 15px;
+    height: 15px;
+    border: 2px solid var(--surface);
+    border-radius: 50%;
+    background: var(--accent);
+    pointer-events: auto;
+    cursor: pointer;
+}
+
+.filter-range-pair .filter-range-front,
+.filter-range-pair input:focus-visible {
+    z-index: 2;
+}
+
+@media (any-pointer: coarse) {
+    .filter-strip button,
+    .filter-category-list label,
+    .filter-range {
+        min-height: 44px;
+    }
 }
 
 .project-menu {
@@ -559,7 +688,6 @@
     font-family: var(--font-sans);
   }
 
-  .global-filter-trigger,
   .project-menu-trigger {
     padding-inline: var(--space-3);
     font-family: var(--font-sans);
@@ -572,7 +700,6 @@
   .result-tab,
   .project-menu-trigger,
   .project-menu-item,
-  .global-filter-trigger,
   #select-preview-rows {
     min-height: 44px;
     font-size: var(--font-size-body);

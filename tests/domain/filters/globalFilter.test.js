@@ -3,8 +3,9 @@ import {
 	applyGlobalFilterRules,
 	countGlobalFilterRules,
 	createEmptyGlobalFilter,
-	createSingleCategoryGlobalFilter,
 	excludeTokenFromFilter,
+	focusGlobalFilterOnToken,
+	getCategorySelection,
 	getTokenFilterState,
 	isGlobalFilterActive,
 	isShowOnlyThisRedundant,
@@ -13,6 +14,9 @@ import {
 	removeExcludeTokenFromFilter,
 	removeIncludeTokenFromFilter,
 	resolveGlobalFilterForColumns,
+	replaceFilterRule,
+	setCategoryTokenChecked,
+	setNumericRuleBounds,
 } from '../../../src/domain/filters/globalFilter.js';
 import { getCategoricalFilterOptions } from '../../../src/domain/filters/filterRule.js';
 import { MISSING_TOKEN } from '../../../src/domain/datasets/cellValues.js';
@@ -26,18 +30,20 @@ describe('globalFilter', () => {
 		});
 	});
 
-	describe('createSingleCategoryGlobalFilter', () => {
+	describe('focusGlobalFilterOnToken without existing rules', () => {
 		it('creates a one-rule categorical filter for the supplied column and token', () => {
-			const filter = createSingleCategoryGlobalFilter('region', 'v:North');
-			expect(filter.combine).toBe('AND');
-			expect(filter.rules).toEqual([
-				{ column: 'region', mode: 'categorical', include: ['v:North'] },
-			]);
+			for (const start of [undefined, createEmptyGlobalFilter()]) {
+				const filter = focusGlobalFilterOnToken(start, 'region', 'v:North');
+				expect(filter.combine).toBe('AND');
+				expect(filter.rules).toEqual([
+					{ column: 'region', mode: 'categorical', include: ['v:North'], exclude: [] },
+				]);
+			}
 		});
 
-		it('falls back to an empty filter when the column or token is invalid', () => {
-			expect(createSingleCategoryGlobalFilter('', 'v:North').rules).toEqual([]);
-			expect(createSingleCategoryGlobalFilter('region', '').rules).toEqual([]);
+		it('leaves the filter unchanged when the column or token is invalid', () => {
+			expect(focusGlobalFilterOnToken(createEmptyGlobalFilter(), '', 'v:North').rules).toEqual([]);
+			expect(focusGlobalFilterOnToken(createEmptyGlobalFilter(), 'region', '').rules).toEqual([]);
 		});
 	});
 
@@ -91,6 +97,51 @@ describe('globalFilter', () => {
 			expect(normalized.rules[0].mode).toBe('numeric');
 			expect(normalized.rules[1].mode).toBe('categorical');
 		});
+	});
+
+	it('focuses one column in place, replacing repeated or exclude-only rules and preserving other columns', () => {
+		const age = { column: 'age', mode: 'numeric', operator: 'gt', value: '20' };
+		const first = { column: 'region', include: [], exclude: ['v:A'] };
+		const second = { column: 'region', include: ['v:B'], exclude: [] };
+		const filter = { rules: [first, age, second], combine: 'AND' };
+		const next = focusGlobalFilterOnToken(filter, 'region', 'v:C');
+		expect(next.rules).toEqual([{ column: 'region', mode: 'categorical', include: ['v:C'], exclude: [] }, age]);
+		expect(next.rules[1]).toBe(age);
+		expect(filter.rules).toEqual([first, age, second]);
+		expect(focusGlobalFilterOnToken(next, 'city', 'v:A').rules[2].column).toBe('city');
+		expect(focusGlobalFilterOnToken(first, 'city', 'v:A').rules).toHaveLength(2);
+		expect(isShowOnlyThisRedundant(filter, 'region', 'v:C')).toBe(false);
+	});
+
+	it('edits the indexed numeric rule using each operator’s persisted fields', () => {
+		const gt = { column: 'age', operator: 'gt', value: '10' };
+		const between = { column: 'age', operator: 'between', min: '5', max: '50' };
+		const filter = { rules: [gt, between], combine: 'AND' };
+		const bounds = { min: '12', max: '40' };
+		expect(replaceFilterRule(filter, 1, setNumericRuleBounds(between, bounds)).rules)
+			.toEqual([gt, { ...between, ...bounds }]);
+		expect(setNumericRuleBounds(gt, bounds).value).toBe('12');
+		expect(setNumericRuleBounds({ operator: 'lt' }, bounds).value).toBe('40');
+		expect(setNumericRuleBounds({ operator: 'eq', value: '3' }, bounds)).toEqual({ operator: 'eq', value: '3' });
+		expect(replaceFilterRule(filter, 0, null).rules).toEqual([between]);
+		expect(replaceFilterRule(filter, 5, null)).toBe(filter);
+		expect(between.min).toBe('5');
+	});
+
+	it('edits effective checkbox membership for include, exclude-only and mixed rules', () => {
+		const rule = { column: 'region', include: [], exclude: ['v:A'] };
+		expect(getCategorySelection(rule)('v:A')).toBe(false);
+		expect(getCategorySelection(rule)('v:B')).toBe(true);
+		const narrowed = setCategoryTokenChecked(rule, 'v:B', false);
+		expect(narrowed).toEqual({ ...rule, exclude: ['v:A', 'v:B'] });
+		expect(setCategoryTokenChecked(narrowed, 'v:B', true)).toEqual(rule);
+		expect(setCategoryTokenChecked(rule, 'v:A', true)).toBeNull();
+		const mixed = { ...rule, include: ['v:A', 'v:B'] };
+		expect(getCategorySelection(mixed)('v:A')).toBe(false);
+		expect(setCategoryTokenChecked(mixed, 'v:A', true)).toEqual({ ...mixed, exclude: [] });
+		const empty = setCategoryTokenChecked({ ...rule, include: ['v:B'] }, 'v:B', false);
+		expect(empty).toMatchObject({ include: [], exclude: [] });
+		expect(getCategorySelection(empty)('v:B')).toBe(false);
 	});
 
 	describe('isGlobalFilterActive', () => {
@@ -215,7 +266,7 @@ describe('globalFilter', () => {
 			['the missing bucket', MISSING_TOKEN, [2, 4]],
 			['a real "N/A" value', 'v:N/A', [1, 5]],
 		])('keeps exactly the rows of %s', (_, token, ids) => {
-			const filter = createSingleCategoryGlobalFilter('status', token);
+			const filter = focusGlobalFilterOnToken(createEmptyGlobalFilter(), 'status', token);
 			expect(applyGlobalFilterRules(rows, filter).map(row => row.id)).toEqual(ids);
 		});
 
@@ -223,7 +274,7 @@ describe('globalFilter', () => {
 			const { options } = getCategoricalFilterOptions(rows, 'status');
 			expect(options).toHaveLength(3);
 			for (const { token, count } of options) {
-				const filter = createSingleCategoryGlobalFilter('status', token);
+				const filter = focusGlobalFilterOnToken(createEmptyGlobalFilter(), 'status', token);
 				expect(applyGlobalFilterRules(rows, filter)).toHaveLength(count);
 			}
 		});
@@ -467,14 +518,14 @@ describe('globalFilter', () => {
 			expect(isShowOnlyThisRedundant(filter, 'region', 'v:N')).toBe(true);
 		});
 
-		it('returns false when there are rules for other columns', () => {
+		it('ignores other columns when the target already includes only this token', () => {
 			const filter = {
 				rules: [
 					{ column: 'region', mode: 'categorical', include: ['v:N'], exclude: [] },
 					{ column: 'age', mode: 'numeric', operator: 'gt', value: '20' },
 				],
 			};
-			expect(isShowOnlyThisRedundant(filter, 'region', 'v:N')).toBe(false);
+			expect(isShowOnlyThisRedundant(filter, 'region', 'v:N')).toBe(true);
 		});
 
 		it('returns false when this column has more than one included token', () => {
@@ -487,11 +538,10 @@ describe('globalFilter', () => {
 			expect(isShowOnlyThisRedundant(filter, 'region', 'v:N')).toBe(false);
 		});
 
-		it('returns false when the only rule is for a different column with the same token', () => {
+		it('returns true when the only rule is for a different column with the same token', () => {
 			// Tokens are column-scoped, so v:Yes in another column is a different value.
-			// Show only this would replace that rule; Add would keep it.
 			const filter = { rules: [{ column: 'approved', mode: 'categorical', include: ['v:Yes'], exclude: [] }] };
-			expect(isShowOnlyThisRedundant(filter, 'paid', 'v:Yes')).toBe(false);
+			expect(isShowOnlyThisRedundant(filter, 'paid', 'v:Yes')).toBe(true);
 		});
 
 		it('returns false when this column includes a single different token', () => {

@@ -206,7 +206,7 @@ relies on stable array references.
 | `updatePanelBlockHeight(blockId, heightPx)` | Rounds, clamps to 220–760, stores, and emits the stored height only after a change. | A missing block is no-op/no event without validating the height. For an existing block, unchanged rounded/clamped results are no-op; the value must be a finite number, while coercion-only and non-finite values throw. |
 | `updatePanelBlockBorder(blockId, options)` | Atomically validates optional boolean `enabled` and valid trimmed hex `color`, applies them, and emits complete current border state only after a change. | A missing block is no-op/no event without validating the patch. For an existing block, empty/unchanged patches are no-op; non-plain patches, unknown keys, and invalid supplied fields throw before mutation. |
 | `setPanelBlockTemplate(blockId, templateId)` | Prunes disallowed slots, resets proportions, synchronizes `panel.layout`, and emits the exact template id only after a change. | A missing block returns `false` with no event without validating the template. For an existing block, an exact registry id is required and invalid ids throw; same-template calls return `true` with no event. |
-| `assignChartToPanelBlockSlot(blockId, slotId, chartId)` | Assigns an existing normalized chart id or deletes the key for `null`, then emits only after a change. | A missing block is no-op/no event without validating the slot or chart id. For an existing block, the slot must belong to its template; chart ids accept non-negative safe integers or decimal strings, and malformed/missing charts throw. Clearing an absent slot is no-op. Assignment resets its placement capture, even with the same chart ID; same-ID assignment without placement state is no-op. |
+| `assignChartToPanelBlockSlot(blockId, slotId, chartId)` | Assigns an existing normalized chart id or deletes the key for `null`, then emits only after a change. | A missing block is no-op/no event without validating the slot or chart id. For an existing block, the slot must belong to its template; chart ids accept non-negative safe integers or decimal strings, and malformed/missing charts throw. Clearing an absent slot is no-op. New assignments capture and follow the source dataset’s current filter when the source is available. Assigning the same chart ID preserves its placement and emits no event. |
 
 | `setPanelPlacementFollowGlobalFilter(blockId, slotId, enabled)` | Captures the original source’s current filtered rows and columns, stores the flag, emits `PANEL_PLACEMENTS_UPDATED`. | Requires a boolean. Missing slots/sources and unchanged flags are no-op. Disabling captures the current result. |
 | `movePanelPlacement(sourceBlockId, sourceSlotId, targetBlockId, targetSlotId)` | Atomically moves or swaps assignment and complete placement state, emits one `PANEL_BLOCK_SLOT_ASSIGNED`. | Missing blocks/source charts or identical locations are no-op. Unsupported slots throw before mutation. Same chart IDs can still swap distinct captures. |
@@ -275,7 +275,7 @@ The `Emitters` and `Production subscriptions` cells use
 | `PANEL_BLOCK_BORDER_UPDATED` | `panelBlockBorderUpdated` | `src/state/panelStateFacade.js#updatePanelBlockBorder` | `src/features/panel/panelController.js#initPanelController` | `{ blockId, enabled, color }` with current values. |
 | `PANEL_BLOCK_TEMPLATE_CHANGED` | `panelBlockTemplateChanged` | `src/state/panelStateFacade.js#setPanelBlockTemplate` | `src/features/panel/panelController.js#initPanelController` | `{ blockId, templateId }` with the exact registered id. |
 | `PANEL_BLOCK_SLOT_ASSIGNED` | `panelBlockSlotAssigned` | `src/state/panelStateFacade.js#assignChartToPanelBlockSlot`<br>`src/state/panelStateFacade.js#movePanelPlacement` | `src/features/panel/panelController.js#initPanelController` | `{ blockId, slotId, chartId }`; id is numeric or `null`. |
-| `PANEL_PLACEMENTS_UPDATED` | `panelPlacementsUpdated` | `src/state/panelStateFacade.js#setPanelPlacementFollowGlobalFilter`<br>`src/state/panelStateFacade.js#refreshSourcePlacements` | `src/features/panel/panelController.js#initPanelController` | `{ count }`, number of affected placements, without captured data. |
+| `PANEL_PLACEMENTS_UPDATED` | `panelPlacementsUpdated` | `src/state/panelStateFacade.js#setPanelPlacementFollowGlobalFilter`<br>`src/state/panelStateFacade.js#refreshSourcePlacements` | `src/features/panel/panelController.js#initPanelController`<br>`src/app/renderCoordinator.js#setupStateSubscriptions` | `{ count }` for placement toggles and source lifecycle changes. Filter changes also carry `filterDatasetId` and `frozenCount`, including when zero slots follow. The panel redraws affected slots and the app reports counts on the active dataset’s Panel tab. |
 | `SIDEBAR_MODE_CHANGED` | `sidebarModeChanged` | `src/state/uiStateFacade.js#setSidebarMode` | — | Stored mode. |
 | `PREVIEW_ROWS_CHANGED` | `previewRowsChanged` | `src/state/uiStateFacade.js#setPreviewRows` | `src/app/renderCoordinator.js#setupStateSubscriptions` | Stored rows value. |
 | `STATE_HYDRATED` | `stateHydrated` | `src/state/appState.js#applyStateSnapshot` | `src/app/renderCoordinator.js#setupStateSubscriptions` | `undefined`. |
@@ -299,6 +299,14 @@ The render coordinator also has non-bus entries:
 - Continuous chart-control input reaches throttled `livePreviewRender()`, which
   renders active charts only, from a shown dataset derived for that frame and
   with the same tooltip filter callback as a full render.
+- A filter strip slider drag calls `previewGlobalFilter(datasetId, filter)`
+  without writing state, so nothing emits, saves or captures placements. After
+  one animation frame and a 120 ms throttle, it derives a shown dataset with the
+  unsaved filter. It then redraws the strip's row count and the active tab: the
+  table and statistics, the charts, or the slots that follow that dataset, drawn
+  from those rows without copying them. The release commits through
+  `updateActiveDatasetConfig`, which cancels the pending preview. A release
+  without a change passes `null` to redraw from the stored filter.
 - No production caller invokes private `refreshView()` directly.
 
 Hydration ordering matters. On normal boot, `hydrateState` and its
@@ -577,22 +585,19 @@ preserves these captures and their legacy/per-block slot assignments.
    render dimensions match. The exporter counts omitted canvas/WebGL slots and
    returns `no-exportable-charts` when every assigned slot lacks an SVG.
 
-Each occupied slot can independently follow its original source. Source lookup
-never uses the active dataset, filenames, or column similarity. Legacy charts
-without an ID stay usable and must be re-added to enable following. Filtering
-starts from full current source rows, so widening restores previously excluded
-rows and zero matches stays empty. Disabling following captures the current result;
-removing a source preserves it and disables following.
+Newly assigned slots follow the source dataset identified by the chart's stable ID.
+The original sidebar snapshot keeps its add-time rows and chart configuration.
+Slots loaded without a placement capture use that original snapshot as a frozen
+view. A filter change captures fresh rows from the full source for every following
+placement of that dataset. Widening the filter restores previously excluded rows.
+Freezing a slot captures its current view. Removing the source freezes its followers.
 
-Sidebar previews render the original capture inside an inert subtree while their
-parent remains draggable and removable. A compact red lock toggle is closed
-when the placement is frozen and open when following. Its pressed state means
-locked; tooltips describe the behavior and source. Unavailable locks remain
-focusable with `aria-disabled` so their explanation is accessible, but ignore
-activation. Placement updates preserve the lock DOM and focus, replace render
-inputs through slot lifecycle, and refresh any
-expanded view. Deferred slots keep the new input until visible or exported. SVG
-exports position chart content using its container geometry, excluding controls.
+Sidebar previews render inside an inert subtree while their parent remains draggable
+and removable. The slot toggle shows **Follows filter** or **Frozen**. A pressed
+toggle means frozen. Its description identifies the source or explains why following
+is unavailable. Placement refreshes update the existing toggle, slot rendering
+inputs, and any expanded chart. Deferred slots use the new input when visible
+or exported. SVG exports position chart content using its container geometry.
 
 Worker save records strip placement payloads before metadata cloning and cache
 arrays by block/slot and reference identity. Fallback and resync reconstruct the

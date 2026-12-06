@@ -2,7 +2,15 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as state from '../../../src/state/appState.js';
-import { addChartToPanel, initPanelController, renderCanvasPanel, renderSidebarPanel, _resetPanelControllerForTesting } from '../../../src/features/panel/panelController.js';
+import {
+	addChartToPanel,
+	initPanelController,
+	previewPanelPlacements,
+	renderCanvasPanel,
+	renderSidebarPanel,
+	restorePanelPlacements,
+	_resetPanelControllerForTesting,
+} from '../../../src/features/panel/panelController.js';
 import { setLocale } from '../../../src/services/i18nService.js';
 import { mountSlot, updateSlotSnapshot } from '../../../src/features/panel/slots/lifecycle.js';
 
@@ -40,34 +48,53 @@ afterEach(() => {
 });
 
 describe('panel placement controls and rendering', () => {
-	it('keeps the lock focused and the sidebar unchanged while unlocking and freezing the current view', () => {
+	it('labels a new follower and preserves focus when freezing and resuming its rows', () => {
 		const lock = slot('slot-1').querySelector('[data-panel-follow]');
 		const sidebar = document.querySelector('.panel-item');
 		expect(lock.tagName).toBe('BUTTON');
 		expect(lock.type).toBe('button');
-		expect(lock.getAttribute('aria-label')).toBe('Lock chart to current view');
-		expect(lock.getAttribute('aria-pressed')).toBe('true');
+		expect(lock.textContent).toBe('Follows filter');
+		expect(lock.getAttribute('aria-pressed')).toBe('false');
 		expect(lock.getAttribute('aria-disabled')).toBe('false');
-		expect(lock.title).toContain('Locked: keeps the current view.');
+		expect(lock.title).toContain('freeze these rows');
 		expect(document.getElementById(lock.getAttribute('aria-describedby')).textContent).toContain('Sales.csv');
+		slot('slot-2').querySelector('[data-panel-follow]').click();
 		lock.focus();
-		lock.click();
 		filterSouth();
 		expect(document.activeElement).toBe(lock);
 		expect(lock.getAttribute('aria-pressed')).toBe('false');
-		expect(lock.title).toContain('Unlocked: follows the global filter.');
 		expect(document.querySelector('.panel-item')).toBe(sidebar);
 		expect(mountSlot).not.toHaveBeenCalled();
 		const live = updateSlotSnapshot.mock.calls.filter(([element]) => element === slot('slot-1').querySelector('.panel-chart-container')).at(-1)[1];
 		expect(live.dataSnapshot).toEqual([{ region: 'South' }]);
 		expect(slot('slot-2').querySelector('[data-panel-follow]').getAttribute('aria-pressed')).toBe('true');
 		lock.click();
+		expect(lock.textContent).toBe('Frozen');
 		state.updateActiveDatasetConfig({ globalFilter: { rules: [], combine: 'AND' } });
 		expect(lock.getAttribute('aria-pressed')).toBe('true');
 		expect(state.getPanelPlacement(blockId, 'slot-1').snapshot.dataSnapshot).toEqual([{ region: 'South' }]);
 		lock.click();
 		expect(state.getPanelPlacement(blockId, 'slot-1').snapshot.dataSnapshot).toEqual([{ region: 'North' }, { region: 'South' }]);
 		expect(document.activeElement).toBe(lock);
+	});
+
+	it('previews followers of the source from transient rows and restores their stored captures', () => {
+		slot('slot-2').querySelector('[data-panel-follow]').click();
+		vi.clearAllMocks();
+		const container = id => slot(id).querySelector('.panel-chart-container');
+		const rows = [{ region: 'North' }];
+		const columns = [{ name: 'region', type: 'text' }];
+		previewPanelPlacements('sales', rows, columns);
+		previewPanelPlacements('other', [], columns);
+		expect(updateSlotSnapshot).toHaveBeenCalledTimes(1);
+		const [element, preview] = updateSlotSnapshot.mock.calls[0];
+		expect(element).toBe(container('slot-1'));
+		expect(preview.dataSnapshot).toBe(rows);
+		expect(preview.columnsSnapshot).toBe(columns);
+		expect(state.getPanelPlacement(blockId, 'slot-1').snapshot.dataSnapshot).toEqual([{ region: 'North' }, { region: 'South' }]);
+		restorePanelPlacements();
+		const restored = updateSlotSnapshot.mock.calls.filter(([target]) => target === container('slot-1')).at(-1)[1];
+		expect(restored.dataSnapshot).toEqual([{ region: 'North' }, { region: 'South' }]);
 	});
 
 	it('keeps previews inert while drag and removal remain available', () => {
@@ -85,7 +112,6 @@ describe('panel placement controls and rendering', () => {
 
 	it('updates the expanded view and freezes it when the source disappears', () => {
 		const lock = slot('slot-1').querySelector('[data-panel-follow]');
-		lock.click();
 		slot('slot-1').querySelector('.panel-slot-expand').click();
 		filterSouth();
 		expect(mountSlot.mock.calls.at(-1)[1].dataSnapshot).toEqual([{ region: 'South' }]);
@@ -108,7 +134,6 @@ describe('panel placement controls and rendering', () => {
 		expect(document.activeElement).toBe(legacyLock);
 		legacyLock.click();
 		expect(state.getPanelPlacement(blockId, 'slot-2').followGlobalFilter).toBe(false);
-		slot('slot-1').querySelector('[data-panel-follow]').click();
 		const event = new Event('drop', { cancelable: true });
 		Object.defineProperty(event, 'dataTransfer', { value: { getData: key => ({
 			'text/panel-chart-id': String(chartId), 'text/panel-slot-id': 'slot-1', 'text/panel-block-id': blockId,

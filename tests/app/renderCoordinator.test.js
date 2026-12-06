@@ -4,7 +4,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
 	renderEmptyState: vi.fn(),
+	showFeedback: vi.fn(),
 	renderDatasetWorkspace: vi.fn(),
+	previewDatasetWorkspace: vi.fn(),
 	renderFileList: vi.fn(),
 	renderCharts: vi.fn(),
 	renderChartControlsSidebar: vi.fn(),
@@ -19,6 +21,7 @@ const mocks = vi.hoisted(() => ({
 		COLUMN_SELECTION_CHANGED: 'columns-updated',
 		DATASET_COLUMNS_CHANGED: 'dataset-columns-changed',
 		DATASET_CONFIG_UPDATED: 'config-updated',
+		PANEL_PLACEMENTS_UPDATED: 'placements-updated',
 		STATE_HYDRATED: 'state-hydrated',
 		PREVIEW_ROWS_CHANGED: 'preview-rows-changed',
 	},
@@ -28,6 +31,8 @@ const mocks = vi.hoisted(() => ({
 	updateActiveDatasetConfig: vi.fn(),
 	renderSidebarPanel: vi.fn(),
 	renderCanvasPanel: vi.fn(),
+	previewPanelPlacements: vi.fn(),
+	restorePanelPlacements: vi.fn(),
 	getLoadedDatasets: vi.fn(),
 	selectDataset: vi.fn(),
 	removeDatasetByIndex: vi.fn(),
@@ -38,6 +43,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('../../src/features/datasetWorkspace/workspaceView.js', () => ({
 	renderDatasetWorkspace: mocks.renderDatasetWorkspace,
+	previewDatasetWorkspace: mocks.previewDatasetWorkspace,
 }));
 
 vi.mock('../../src/features/datasetWorkspace/views/fileListView.js', () => ({
@@ -71,6 +77,8 @@ vi.mock('../../src/state/appState.js', () => ({
 vi.mock('../../src/features/panel/panelController.js', () => ({
 	renderSidebarPanel: mocks.renderSidebarPanel,
 	renderCanvasPanel: mocks.renderCanvasPanel,
+	previewPanelPlacements: mocks.previewPanelPlacements,
+	restorePanelPlacements: mocks.restorePanelPlacements,
 }));
 
 vi.mock('../../src/features/datasetWorkspace/datasetController.js', () => ({
@@ -80,6 +88,9 @@ vi.mock('../../src/features/datasetWorkspace/datasetController.js', () => ({
 	handleJoinDatasetRequest: mocks.handleJoinDatasetRequest,
 	handleSampleDatasetRequest: mocks.handleSampleDatasetRequest,
 }));
+
+vi.mock('../../src/ui/feedback.js', () => ({ showFeedback: mocks.showFeedback }));
+vi.mock('../../src/services/i18nService.js', () => ({ t: (key, ...args) => [key, ...args].join(' ') }));
 
 vi.mock('../../src/app/uiManager.js', () => ({
 	syncSidebarToTab: mocks.syncSidebarToTab,
@@ -214,7 +225,8 @@ describe('renderCoordinator', () => {
 			previewRows: 25,
 			onPreviewRowsChange: expect.any(Function),
 			onColumnSelectionChange: coordinator.setActiveDatasetColumnSelection,
-			onDatasetConfigChange: coordinator.updateDatasetConfig,
+			onDatasetConfigChange: expect.any(Function),
+			onGlobalFilterPreview: expect.any(Function),
 			onColumnCurrencyChange: expect.any(Function),
 		});
 		// The controls sidebar reads the value the workspace drew from.
@@ -234,12 +246,63 @@ describe('renderCoordinator', () => {
 		expect(() => options.onPreviewRowsChange(0)).not.toThrow();
 	});
 
+	it('previews a moving filter without writing state, at most once per frame and interval, until a commit', async () => {
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+		try {
+			const dataset = { ...baseDataset, id: 'sales', chartConfig: { ...baseDataset.chartConfig, activeTab: 'panel' } };
+			mocks.getLoadedDatasets.mockReturnValue([dataset]);
+			mocks.getActiveDataset.mockReturnValue(dataset);
+			mocks.getActiveDatasetIndex.mockReturnValue(0);
+			mocks.getPreviewRows.mockReturnValue(25);
+			const coordinator = await importCoordinator();
+			coordinator.runFullRefreshNow();
+			const options = mocks.renderDatasetWorkspace.mock.calls[0][1];
+			const only = region => ({ rules: [{ column: 'region', mode: 'categorical', include: [`v:${region}`], exclude: [] }], combine: 'AND' });
+
+			options.onGlobalFilterPreview(only('South'));
+			options.onGlobalFilterPreview(only('North'));
+			expect(mocks.previewDatasetWorkspace).not.toHaveBeenCalled();
+			flushFrame();
+			expect(mocks.previewDatasetWorkspace).toHaveBeenCalledTimes(1);
+			const [shown, previewOptions] = mocks.previewDatasetWorkspace.mock.calls[0];
+			expect(shown.rows).toEqual([{ region: 'North', value: 10 }]);
+			expect(previewOptions.previewRows).toBe(25);
+			expect(mocks.previewPanelPlacements).toHaveBeenCalledWith('sales', shown.rows, dataset.columns);
+			expect(dataset.chartConfig.globalFilter).toBeUndefined();
+			expect(mocks.updateActiveDatasetConfig).not.toHaveBeenCalled();
+
+			// Inside the interval the next preview waits, and a commit drops it.
+			options.onGlobalFilterPreview(only('South'));
+			flushFrame();
+			expect(mocks.previewDatasetWorkspace).toHaveBeenCalledTimes(1);
+			options.onDatasetConfigChange({ globalFilter: only('South') });
+			vi.advanceTimersByTime(500);
+			expect(mocks.previewDatasetWorkspace).toHaveBeenCalledTimes(1);
+			expect(mocks.updateActiveDatasetConfig).toHaveBeenCalledWith({ globalFilter: only('South') });
+
+			// A keyboard step commits in the same task as its input, so nothing previews.
+			options.onGlobalFilterPreview(only('North'));
+			options.onDatasetConfigChange({ globalFilter: only('North') });
+			expect(frames.size).toBe(0);
+
+			// A preview that never committed redraws from the stored filter.
+			options.onGlobalFilterPreview(only('North'));
+			options.onGlobalFilterPreview(null);
+			expect(mocks.restorePanelPlacements).toHaveBeenCalledTimes(1);
+			flushFrame();
+			expect(mocks.renderDatasetWorkspace).toHaveBeenCalledTimes(2);
+			expect(mocks.previewDatasetWorkspace).toHaveBeenCalledTimes(1);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
 	it('wires the render-affecting state events', async () => {
 		const coordinator = await importCoordinator();
 
 		coordinator.setupStateSubscriptions();
 
-		expect(mocks.onStateChange).toHaveBeenCalledTimes(8);
+		expect(mocks.onStateChange).toHaveBeenCalledTimes(9);
 		expect(mocks.onStateChange.mock.calls.map(([event]) => event)).toEqual([
 			mocks.STATE_EVENTS.ACTIVE_DATASET_CHANGED,
 			mocks.STATE_EVENTS.DATASET_ADDED,
@@ -247,6 +310,7 @@ describe('renderCoordinator', () => {
 			mocks.STATE_EVENTS.COLUMN_SELECTION_CHANGED,
 			mocks.STATE_EVENTS.DATASET_COLUMNS_CHANGED,
 			mocks.STATE_EVENTS.DATASET_CONFIG_UPDATED,
+			mocks.STATE_EVENTS.PANEL_PLACEMENTS_UPDATED,
 			mocks.STATE_EVENTS.STATE_HYDRATED,
 			mocks.STATE_EVENTS.PREVIEW_ROWS_CHANGED,
 		]);
@@ -263,6 +327,30 @@ describe('renderCoordinator', () => {
 
 		flushFrame();
 		expect(mocks.renderFileList).toHaveBeenCalledTimes(1);
+	});
+
+	it('reports filter-driven placement counts only on the matching dataset’s panel tab', async () => {
+		const coordinator = await importCoordinator();
+		coordinator.setupStateSubscriptions();
+		const report = stateCallbacks()[mocks.STATE_EVENTS.PANEL_PLACEMENTS_UPDATED];
+		const dataset = { id: 'iris', name: 'Iris', chartConfig: { activeTab: 'charts' } };
+		mocks.getActiveDataset.mockReturnValue(dataset);
+		const event = { filterDatasetId: 'iris', count: 1, frozenCount: 2 };
+		report(event);
+		dataset.chartConfig.activeTab = 'panel';
+		report({ count: 1 });
+		report({ ...event, filterDatasetId: 'other' });
+		expect(mocks.showFeedback).not.toHaveBeenCalled();
+		const options = { key: 'panel-filter' };
+		report(event);
+		expect(mocks.showFeedback).toHaveBeenLastCalledWith('chive-panel-filter-updated-frozen Iris 1 2', undefined, options);
+		report({ ...event, frozenCount: 0 });
+		expect(mocks.showFeedback).toHaveBeenLastCalledWith('chive-panel-filter-updated Iris 1', undefined, options);
+		report({ ...event, count: 0 });
+		expect(mocks.showFeedback).toHaveBeenLastCalledWith('chive-panel-filter-frozen Iris 2', undefined, options);
+		report({ ...event, count: 0, frozenCount: 0 });
+		expect(mocks.showFeedback).toHaveBeenLastCalledWith('chive-panel-filter-no-charts Iris', undefined, options);
+		expect(frames.size).toBe(0);
 	});
 
 	it('reports a scheduled render error and accepts later refreshes', async () => {

@@ -53,11 +53,19 @@ function removeAfter(notice, duration, timerSet) {
  * Show success/info feedback toast (auto-dismisses)
  * @param {string} message - Message text or i18n key
  * @param {number} duration - Duration in ms (default 2200)
+ * @param {{ key?: string }} [options] - A notice with the same key replaces the
+ *   previous one instead of stacking, for feedback that repeats while a control moves.
  */
-export function showFeedback(message, duration = 2200) {
+export function showFeedback(message, duration = 2200, { key } = {}) {
 	const region = getLiveRegion(FEEDBACK_REGION_ID, 'polite', 'feedback-region');
+	if (key) {
+		for (const previous of region.querySelectorAll('.toast-feedback')) {
+			if (previous.dataset.feedbackKey === key) previous.remove();
+		}
+	}
 	const notice = document.createElement('div');
 	notice.className = 'toast-feedback';
+	if (key) notice.dataset.feedbackKey = key;
 	notice.textContent = message;
 	region.appendChild(notice);
 	requestAnimationFrame(() => notice.classList.add('visible'));

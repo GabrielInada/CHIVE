@@ -3,6 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { togglePinnedFilterTooltip } from '../../../../src/charts/shared/tooltip/filterActions.js';
 import { hideChartTooltip } from '../../../../src/charts/shared/tooltip/tooltip.js';
+import { isShowOnlyThisRedundant } from '../../../../src/domain/filters/globalFilter.js';
 
 const LABELS = {
 	focus: 'Only',
@@ -103,6 +104,15 @@ describe('togglePinnedFilterTooltip', () => {
 		pin({ ...handlers, getTokenFilterState: () => 'excluded' }, [NORTH]);
 		expect(actionLabels()).toEqual(['Show only this', 'Bring back']);
 		expect(stateBadge().textContent).toContain('Excluded');
+	});
+
+	it('keeps focus column-scoped when another column already has a rule', () => {
+		const filter = { rules: [{ column: 'other', include: ['v:A'] }] };
+		pin({
+			...recordingHandlers([]),
+			isShowOnlyThisRedundant: (column, token) => isShowOnlyThisRedundant(filter, column, token),
+		}, [NORTH], { filterActionLabels: LABELS });
+		expect(actionLabels()).toEqual(['Keep', 'Drop']);
 	});
 
 	it('offers only the actions whose callback is a function', () => {
