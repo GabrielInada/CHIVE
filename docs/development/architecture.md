@@ -156,6 +156,7 @@ Other render paths are intentionally different:
 | Boot and `chiveDebug.refreshView()` | Render coordinator | Synchronous full refresh through `runFullRefreshNow`. |
 | Locale or rendering-setting browser events | Application initializer + render coordinator | Animation-frame-scheduled full refresh. |
 | Continuous color/height control input | Chart-controls preview bridge | Throttled, charts-only `livePreviewRender`, with the same inputs as a full render; controls and saved panel captures are untouched. |
+| Filter strip slider drag | Render coordinator `previewGlobalFilter` | No state write. One frame, then at most every 120 ms, it redraws the active tab and the following panel slots from an unsaved filter. The release commits through the normal config write. |
 
 Committed chart configuration is canonicalized at state boundaries:
 persistence normalization, `addDataset`, emitting config writes, and

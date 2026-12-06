@@ -25,6 +25,6 @@ import { applyGlobalFilterRules, resolveGlobalFilterForColumns } from './globalF
 export function filterDataset({ rows, columns, chartConfig }) {
 	const allColumns = Array.isArray(columns) ? columns : [];
 	const numericNames = allColumns.filter(column => column?.type === 'number').map(column => column.name);
-	const filter = resolveGlobalFilterForColumns(chartConfig?.globalFilter, allColumns.map(column => column?.name));
+	const filter = resolveGlobalFilterForColumns(chartConfig?.globalFilter, allColumns.map(column => column?.name), numericNames);
 	return { filter, rows: applyGlobalFilterRules(rows, filter, numericNames) };
 }

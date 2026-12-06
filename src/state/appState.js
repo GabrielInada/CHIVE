@@ -247,7 +247,7 @@ export function updateActiveDatasetConfig(updates) {
 	const previousFilter = JSON.stringify(dataset?.chartConfig?.globalFilter);
 	dataState.updateActiveDatasetConfig(updates);
 	if (dataset && previousFilter !== JSON.stringify(dataset.chartConfig.globalFilter)) {
-		panelState.refreshSourcePlacements(dataset.id);
+		panelState.refreshSourcePlacements(dataset.id, { filterChanged: true });
 	}
 }
 

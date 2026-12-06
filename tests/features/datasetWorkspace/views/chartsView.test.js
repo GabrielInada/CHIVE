@@ -192,7 +192,10 @@ describe('renderCharts tooltip filter actions', () => {
 		const dataset = makeDataset({
 			enabled: ['bar'],
 			globalFilter: {
-				rules: [{ column: 'region', mode: 'categorical', include: ['v:A'], exclude: ['v:B'] }],
+				rules: [
+					{ column: 'region', mode: 'categorical', include: ['v:A'], exclude: ['v:B'] },
+					{ column: 'sales', mode: 'numeric', operator: 'gt', value: '1' },
+				],
 				combine: 'AND',
 			},
 		});
@@ -210,6 +213,7 @@ describe('renderCharts tooltip filter actions', () => {
 			column: 'region',
 			include: ['v:C'],
 		}));
+		expect(onDatasetConfigChange.mock.calls[1][0].globalFilter.rules[1]).toEqual(dataset.chartConfig.globalFilter.rules[1]);
 		expect(onDatasetConfigChange.mock.calls[2][0].globalFilter.rules[0].exclude).toContain('v:C');
 		expect(onDatasetConfigChange.mock.calls[3][0].globalFilter.rules[0].include).not.toContain('v:A');
 		expect(onDatasetConfigChange.mock.calls[4][0].globalFilter.rules[0].exclude).not.toContain('v:B');

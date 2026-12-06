@@ -89,6 +89,17 @@ describe('ui/feedback', () => {
     expect([...toasts].map(toast => toast.textContent)).toEqual(['first', 'second']);
   });
 
+  it('replaces a keyed notice instead of stacking it', () => {
+    showFeedback('saved', 500);
+    showFeedback('1 chart updated', 500, { key: 'panel-filter' });
+    showFeedback('2 charts updated', 500, { key: 'panel-filter' });
+    const toasts = document.querySelectorAll('#feedback-region .toast-feedback');
+    expect([...toasts].map(toast => toast.textContent)).toEqual(['saved', '2 charts updated']);
+
+    vi.advanceTimersByTime(520);
+    expect(document.querySelectorAll('#feedback-region .toast-feedback')).toHaveLength(0);
+  });
+
   it('clearErrors does nothing when container missing', () => {
     expect(() => clearErrors()).not.toThrow();
   });

@@ -69,22 +69,13 @@ describe('renderEmptyState', () => {
 		expect(document.getElementById('btn-advance').disabled).toBe(true);
 		expect(document.getElementById('upload-zone').classList.contains('loaded')).toBe(false);
 		expect(document.querySelector('.upload-text-main').textContent).toBe('chive-upload-main');
-		expect(mocks.updateTabs).toHaveBeenCalledWith('preview', null, {
-			triggerState: {
-				hasDataset: false,
-				globalFilter: null,
-				filteredCount: 0,
-				totalCount: 0,
-			},
-		});
+		expect(mocks.updateTabs).toHaveBeenCalledWith('preview', null);
 	});
 
 	it('tolerates a sparse DOM with optional result elements missing', () => {
 		document.body.innerHTML = '<section id="result-tabs"></section>';
 
 		expect(() => renderEmptyState()).not.toThrow();
-		expect(mocks.updateTabs).toHaveBeenCalledWith('preview', null, expect.objectContaining({
-			triggerState: expect.objectContaining({ hasDataset: false }),
-		}));
+		expect(mocks.updateTabs).toHaveBeenCalledWith('preview', null);
 	});
 });

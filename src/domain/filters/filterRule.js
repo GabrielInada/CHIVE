@@ -9,7 +9,7 @@
  */
 
 import { toFiniteNumber } from '../../utils/formatters.js';
-import { categoryKey, describeCategory } from '../datasets/cellValues.js';
+import { categoryKey, describeCategory, MISSING_TOKEN } from '../datasets/cellValues.js';
 
 /**
  * Maximum number of categorical options surfaced in the filter dialog at
@@ -21,6 +21,25 @@ import { categoryKey, describeCategory } from '../datasets/cellValues.js';
 export const FILTER_CATEGORY_LIMIT = 50;
 
 const NUMERIC_OPERATORS = new Set(['between', 'lt', 'gt', 'eq']);
+
+/** Bounds and decimal precision of finite source cells, including hidden rows. */
+export function getNumericFilterDomain(rows, column) {
+	let min = Infinity;
+	let max = -Infinity;
+	let precision = 0;
+	for (const row of rows) {
+		const value = row?.[column];
+		if (!Number.isFinite(value)) continue;
+		min = Math.min(min, value);
+		max = Math.max(max, value);
+		if (!Number.isInteger(value)) {
+			const [mantissa, exponent = 0] = String(value).split('e');
+			const decimals = mantissa.split('.')[1]?.length || 0;
+			precision = Math.max(precision, decimals - Number(exponent));
+		}
+	}
+	return min <= max ? { min, max, step: 10 ** -precision || Number.MIN_VALUE } : null;
+}
 
 /**
  * Build a fresh, empty filter rule. All callers that create a new
@@ -100,7 +119,7 @@ export function normalizeFilterRule(rawFilter, numericColumns = []) {
  *
  * @param {Array<Object<string, *>>} rows - Source rows; non-arrays return empty result.
  * @param {string} columnName - Column to enumerate.
- * @param {{ search?: string, limit?: number, missingLabel?: string }} [options]
+ * @param {{ search?: string, limit?: number, missingLabel?: string, retainedTokens?: string[] }} [options]
  * @returns {{ options: Array<{ token: string, label: string, count: number }>, matchingTokens: string[], matchingCategoryCount: number, hasMore: boolean }} `options` is the visible (post-`limit`) list; `matchingTokens` and `matchingCategoryCount` cover every category that matches `search`, past the limit.
  */
 export function getCategoricalFilterOptions(rows, columnName, options = {}) {
@@ -108,6 +127,7 @@ export function getCategoricalFilterOptions(rows, columnName, options = {}) {
     search = '',
     limit = FILTER_CATEGORY_LIMIT,
     missingLabel = '(missing)',
+    retainedTokens = [],
   } = options;
 
   if (!Array.isArray(rows) || !columnName) {
@@ -121,10 +141,17 @@ export function getCategoricalFilterOptions(rows, columnName, options = {}) {
   });
 
   const normalizedSearch = String(search).trim().toLowerCase();
-  const matchingOptions = Array.from(counts, ([key, count]) => {
+  const categories = Array.from(counts, ([key, count]) => {
     const { token, label } = describeCategory(key, { missingLabel });
     return { token, label, count };
-  })
+  });
+  const known = new Set(categories.map(item => item.token));
+  for (const token of retainedTokens) {
+    if (known.has(token)) continue;
+    known.add(token);
+    categories.push({ token, label: token === MISSING_TOKEN ? missingLabel : token.replace(/^v:/, ''), count: 0 });
+  }
+  const matchingOptions = categories
     .filter(item => normalizedSearch.length === 0 || item.label.toLowerCase().includes(normalizedSearch))
     .sort((a, b) => {
       if (b.count !== a.count) return b.count - a.count;

@@ -11,10 +11,7 @@
  *   - `{ action: 'cancel', filter: null }`, Cancel / Escape / backdrop click.
  */
 
-import {
-	FILTER_CATEGORY_LIMIT,
-	getCategoricalFilterOptions,
-} from '../../../domain/filters/filterRule.js';
+import { createOption, renderRuleBody } from '../filters/filterRuleControls.js';
 import { createEmptyGlobalFilter } from '../../../domain/filters/globalFilter.js';
 import { showNativeModal } from '../../../ui/nativeDialog.js';
 import {
@@ -23,256 +20,6 @@ import {
 	createInitialDraftRules,
 	finalizeGlobalFilterDraft,
 } from './globalFilterDraft.js';
-
-/** @private */
-function createOption(value, label, selected = false) {
-	const option = document.createElement('option');
-	option.value = String(value);
-	option.textContent = label;
-	option.selected = selected;
-	return option;
-}
-
-/**
- * Build the body of a numeric rule card: operator select + value
- * input(s). The "between" operator shows two inputs; everything else
- * shows one.
- *
- * @private
- */
-function renderNumericRuleBody({ body, rule, rows, translate }) {
-	body.replaceChildren();
-	let domainMin = null;
-	let domainMax = null;
-	rows.forEach(row => {
-		// A canonical number cell is a number or null. Reading it any other way
-		// than filterRule does would advertise a bound the filter excludes.
-		const value = row?.[rule.column];
-		if (typeof value !== 'number') return;
-		domainMin = domainMin === null ? value : Math.min(domainMin, value);
-		domainMax = domainMax === null ? value : Math.max(domainMax, value);
-	});
-
-	const configureInput = input => {
-		input.step = 'any';
-		if (domainMin !== null) input.min = String(domainMin);
-		if (domainMax !== null) input.max = String(domainMax);
-	};
-
-	const opWrap = document.createElement('div');
-	opWrap.className = 'gf-control';
-	const opLabel = document.createElement('label');
-	opLabel.textContent = translate('chive-chart-filter-operator');
-	const opSelect = document.createElement('select');
-	opSelect.className = 'rows-select gf-rule-operator';
-	opSelect.id = `gf-${rule._uid}-operator`;
-	opLabel.htmlFor = opSelect.id;
-	[
-		{ value: 'between', label: translate('chive-chart-filter-op-between') },
-		{ value: 'lt', label: translate('chive-chart-filter-op-lt') },
-		{ value: 'gt', label: translate('chive-chart-filter-op-gt') },
-		{ value: 'eq', label: translate('chive-chart-filter-op-eq') },
-	].forEach(option => opSelect.appendChild(createOption(option.value, option.label, option.value === rule.operator)));
-	opWrap.appendChild(opLabel);
-	opWrap.appendChild(opSelect);
-	body.appendChild(opWrap);
-
-	const inputsWrap = document.createElement('div');
-	inputsWrap.className = 'gf-numeric-inputs';
-
-	const renderInputs = () => {
-		inputsWrap.replaceChildren();
-		if (rule.operator === 'between') {
-			const minWrap = document.createElement('div');
-			minWrap.className = 'gf-control';
-			const minLabel = document.createElement('label');
-			minLabel.textContent = translate('chive-chart-filter-min');
-			const minInput = document.createElement('input');
-			minInput.id = `gf-${rule._uid}-min`;
-			minLabel.htmlFor = minInput.id;
-			minInput.type = 'number';
-			minInput.className = 'rows-select';
-			configureInput(minInput);
-			minInput.value = String(rule.min ?? '');
-			minInput.addEventListener('input', () => { rule.min = minInput.value; });
-			minWrap.appendChild(minLabel);
-			minWrap.appendChild(minInput);
-			inputsWrap.appendChild(minWrap);
-
-			const maxWrap = document.createElement('div');
-			maxWrap.className = 'gf-control';
-			const maxLabel = document.createElement('label');
-			maxLabel.textContent = translate('chive-chart-filter-max');
-			const maxInput = document.createElement('input');
-			maxInput.id = `gf-${rule._uid}-max`;
-			maxLabel.htmlFor = maxInput.id;
-			maxInput.type = 'number';
-			maxInput.className = 'rows-select';
-			configureInput(maxInput);
-			maxInput.value = String(rule.max ?? '');
-			maxInput.addEventListener('input', () => { rule.max = maxInput.value; });
-			maxWrap.appendChild(maxLabel);
-			maxWrap.appendChild(maxInput);
-			inputsWrap.appendChild(maxWrap);
-		} else {
-			const valueWrap = document.createElement('div');
-			valueWrap.className = 'gf-control';
-			const valueLabel = document.createElement('label');
-			valueLabel.textContent = translate('chive-chart-filter-value');
-			const valueInput = document.createElement('input');
-			valueInput.id = `gf-${rule._uid}-value`;
-			valueLabel.htmlFor = valueInput.id;
-			valueInput.type = 'number';
-			valueInput.className = 'rows-select';
-			configureInput(valueInput);
-			valueInput.value = String(rule.value ?? '');
-			valueInput.addEventListener('input', () => { rule.value = valueInput.value; });
-			valueWrap.appendChild(valueLabel);
-			valueWrap.appendChild(valueInput);
-			inputsWrap.appendChild(valueWrap);
-		}
-	};
-
-	renderInputs();
-	body.appendChild(inputsWrap);
-
-	opSelect.addEventListener('change', () => {
-		rule.operator = opSelect.value;
-		renderInputs();
-	});
-}
-
-/**
- * Build the body of a categorical rule card: searchable include/exclude
- * chip lists with token suggestions sourced from the underlying rows.
- * Caps the unique-token list at `FILTER_CATEGORY_LIMIT` for performance.
- *
- * @private
- */
-function renderCategoricalRuleBody({ body, rule, rows, translate }) {
-	body.replaceChildren();
-
-	const searchWrap = document.createElement('div');
-	searchWrap.className = 'gf-control';
-	const searchLabel = document.createElement('label');
-	searchLabel.textContent = translate('chive-chart-filter-search');
-	const searchInput = document.createElement('input');
-	searchInput.id = `gf-${rule._uid}-search`;
-	searchLabel.htmlFor = searchInput.id;
-	searchInput.type = 'search';
-	searchInput.className = 'rows-select gf-rule-search';
-	searchInput.value = rule.search || '';
-	searchWrap.appendChild(searchLabel);
-	searchWrap.appendChild(searchInput);
-	body.appendChild(searchWrap);
-
-	const actions = document.createElement('div');
-	actions.className = 'gf-actions';
-	const selectAllBtn = document.createElement('button');
-	selectAllBtn.type = 'button';
-	selectAllBtn.className = 'btn-secondary gf-action-btn gf-rule-select-all';
-	selectAllBtn.textContent = translate('chive-chart-filter-select-all');
-	const clearSelectionBtn = document.createElement('button');
-	clearSelectionBtn.type = 'button';
-	clearSelectionBtn.className = 'btn-secondary gf-action-btn gf-rule-clear-selection';
-	clearSelectionBtn.textContent = translate('chive-chart-filter-clear');
-	actions.appendChild(selectAllBtn);
-	actions.appendChild(clearSelectionBtn);
-	body.appendChild(actions);
-
-	const list = document.createElement('div');
-	list.className = 'gf-list';
-	body.appendChild(list);
-
-	const summary = document.createElement('div');
-	summary.className = 'gf-summary';
-	body.appendChild(summary);
-
-	const renderList = () => {
-		const query = String(searchInput.value || '').trim();
-		const options = getCategoricalFilterOptions(rows, rule.column, {
-			search: query,
-			limit: query.length > 0 ? Number.MAX_SAFE_INTEGER : FILTER_CATEGORY_LIMIT,
-			missingLabel: translate('chive-chart-filter-missing'),
-		});
-
-		const includeSet = new Set(rule.include || []);
-		list.replaceChildren();
-		options.options.forEach(item => {
-			const row = document.createElement('label');
-			row.className = 'gf-list-item';
-			const checkbox = document.createElement('input');
-			checkbox.type = 'checkbox';
-			checkbox.dataset.token = item.token;
-			checkbox.checked = includeSet.has(item.token);
-			checkbox.addEventListener('change', () => {
-				const currentSet = new Set(rule.include || []);
-				if (checkbox.checked) currentSet.add(item.token);
-				else currentSet.delete(item.token);
-				rule.include = Array.from(currentSet);
-			});
-			const text = document.createElement('span');
-			text.className = 'gf-list-item-text';
-			text.textContent = `${item.label} (${item.count})`;
-			row.appendChild(checkbox);
-			row.appendChild(text);
-			list.appendChild(row);
-		});
-
-		summary.textContent = options.hasMore
-			? `${translate('chive-chart-filter-showing', options.options.length, options.matchingCategoryCount)} · ${translate('chive-chart-filter-more', options.matchingCategoryCount - options.options.length)}`
-			: translate('chive-chart-filter-showing', options.options.length, options.matchingCategoryCount);
-
-		return options;
-	};
-
-	searchInput.addEventListener('input', () => {
-		rule.search = searchInput.value;
-		renderList();
-	});
-
-	selectAllBtn.addEventListener('click', () => {
-		const options = getCategoricalFilterOptions(rows, rule.column, {
-			search: '',
-			limit: Number.MAX_SAFE_INTEGER,
-			missingLabel: translate('chive-chart-filter-missing'),
-		});
-		rule.include = options.matchingTokens.slice();
-		renderList();
-	});
-
-	clearSelectionBtn.addEventListener('click', () => {
-		rule.include = [];
-		renderList();
-	});
-
-	renderList();
-}
-
-/**
- * Dispatch to the numeric or categorical body builder based on the rule's
- * mode (auto-detected by whether the column is in `numericColumns`).
- *
- * @private
- */
-function renderRuleBody({ body, rule, rows, numericColumns, translate }) {
-	if (!rule.column) {
-		body.replaceChildren();
-		const empty = document.createElement('div');
-		empty.className = 'gf-empty';
-		empty.textContent = translate('chive-global-filter-empty');
-		body.appendChild(empty);
-		return;
-	}
-
-	if (numericColumns.includes(rule.column)) {
-		rule.mode = 'numeric';
-		renderNumericRuleBody({ body, rule, rows, translate });
-	} else {
-		rule.mode = 'categorical';
-		renderCategoricalRuleBody({ body, rule, rows, translate });
-	}
-}
 
 /**
  * Build one rule card: header (column select + remove button) + body
@@ -351,6 +98,8 @@ function renderRuleCard({ rule, index, rows, allColumns, numericColumns, transla
  * @param {string[]} args.allColumns
  * @param {string[]} args.numericColumns
  * @param {Object} args.initialFilter - Existing global filter; normalized on open.
+ * @param {number} [args.focusRuleIndex] - Rule to bring into view on open.
+ * @param {boolean} [args.addRule] - Append and focus an empty draft rule.
  * @param {(key: string, ...args: *) => string} args.translate
  * @param {(filter: Object) => void} [args.onApply]
  * @param {(filter: Object) => void} [args.onClear]
@@ -361,6 +110,8 @@ export function openGlobalFilterDialog({
 	allColumns,
 	numericColumns,
 	initialFilter,
+	focusRuleIndex,
+	addRule = false,
 	translate,
 	onApply,
 	onClear,
@@ -393,6 +144,7 @@ export function openGlobalFilterDialog({
 			numericColumns,
 			allColumns,
 		});
+		if (addRule) draftRules.push(createEmptyRuleDraft());
 
 		const rulesContainer = document.createElement('div');
 		rulesContainer.className = 'gf-rules-container';
@@ -442,7 +194,7 @@ export function openGlobalFilterDialog({
 			resolve({ action, filter: filterOut });
 		};
 
-		const renderRules = () => {
+		const renderRules = focusIndex => {
 			rulesContainer.replaceChildren();
 			if (draftRules.length === 0) {
 				rulesContainer.appendChild(emptyState);
@@ -467,11 +219,16 @@ export function openGlobalFilterDialog({
 				});
 				rulesContainer.appendChild(card);
 			});
+			const field = rulesContainer.children[focusIndex]?.querySelector('.gf-rule-column');
+			if (field) {
+				field.scrollIntoView?.({ block: 'nearest' });
+				field.focus();
+			}
 		};
 
 		addRuleBtn.addEventListener('click', () => {
 			draftRules.push(createEmptyRuleDraft());
-			renderRules();
+			renderRules(draftRules.length - 1);
 		});
 
 		clearAllBtn.addEventListener('click', () => {
@@ -494,6 +251,6 @@ export function openGlobalFilterDialog({
 			onDismiss: () => closeDialog('cancel', null),
 		});
 
-		renderRules();
+		renderRules(addRule ? draftRules.length - 1 : focusRuleIndex);
 	});
 }

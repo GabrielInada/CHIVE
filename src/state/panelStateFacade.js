@@ -350,8 +350,9 @@ export function createPanelStateFacade({
 	}
 
 	/** Composition-only refresh. Freeze before removal; notify after the source has gone. */
-	function refreshSourcePlacements(datasetId, { freeze = false, notify = true } = {}) {
+	function refreshSourcePlacements(datasetId, { freeze = false, notify = true, filterChanged = false } = {}) {
 		let count = 0;
+		let frozenCount = 0;
 		for (const block of appState.panel.blocks) {
 			for (const [slotId, chartId] of Object.entries(block.slots || {})) {
 				const chart = getChartSnapshot(chartId);
@@ -366,10 +367,15 @@ export function createPanelStateFacade({
 					count += 1;
 				} else if (!source) {
 					count += 1;
+				} else {
+					frozenCount += 1;
 				}
 			}
 		}
-		if (count && notify) emitStateChange(STATE_EVENTS.PANEL_PLACEMENTS_UPDATED, { count });
+		if (notify && (count || filterChanged)) {
+			const event = filterChanged ? { count, frozenCount, filterDatasetId: datasetId } : { count };
+			emitStateChange(STATE_EVENTS.PANEL_PLACEMENTS_UPDATED, event);
+		}
 	}
 
 	/** Move or swap the entire placement in one write/event, even for identical chart IDs. */

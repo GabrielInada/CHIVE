@@ -68,9 +68,18 @@ charts.
   shows an empty-state message that names what to fix.
 - Use the sidebar controls for aggregation, colors, labels, sorting, limits,
   axes, and chart-specific options.
-- Use global filters to focus the active dataset before charting. Global filters
-  apply before every chart reads the rows. Hiding a column does not turn off its
-  filter rules.
+- On Preview, Visualizations, and Panel, **Filters** names the active dataset
+  and shows how many rows pass its rules. Choose **+ Add**, select a column,
+  set up the rule, and choose **Apply**. Each row must match every rule,
+  including rules on hidden columns.
+- Adjust a range by moving either thumb. The table, the charts or the
+  following panel charts on the current tab update as you drag. Release the
+  thumb, or use the arrow keys, to apply and save the change. Check the
+  categories you want to keep. **More values…**
+  opens the searchable list. The gear edits a rule, including an exact numeric
+  value, and **×** removes it. Collapsing the strip keeps the filter active.
+- In a pinned visualization tooltip, **Show only this** selects one value
+  for that column. The strip shows the change alongside your other rules.
 - Chart edits affect the active dataset's current chart configuration. Charts
   already saved to the dashboard panel remain unchanged until you add them again.
 
@@ -117,13 +126,18 @@ Add useful chart states to the dashboard panel when you want a composed output.
   even when they wrap on screen. The download message names the file and gives
   the number of omitted charts when a slot has no SVG output, such as 3D scatter.
 
-A chart placed in a panel slot can follow its source dataset's global filter.
-Each slot has a lock button: unlocked, the chart redraws whenever that dataset's
-global filter changes; locked, it keeps its current rows. The **Global filter**
-button stays in the tab bar on the panel tab too, and edits the active
-dataset's filter, so you can adjust it and watch the unlocked charts from that
-dataset update. Chart settings never reach a saved chart: re-add it when you
-want the panel to reflect them.
+A newly placed chart shows **Follows filter** and draws its source dataset's
+current rows. To compare two views, drop a chart into one slot and click
+**Follows filter** to freeze it. Change the filter and drop the same saved
+chart into a second slot. The first keeps its rows and the second follows
+subsequent changes. Click **Frozen** to reconnect the first slot to the
+current filter. Dropping the same chart back onto its own slot keeps its state.
+
+On a panel with several sources, use the dataset list to select the dataset
+named in the filter strip. Each chart follows its own source. Older placements
+open as saved. A chart whose source is unavailable keeps its captured rows.
+To update a saved chart's settings, add the newly configured chart from
+Visualizations.
 
 ## Save, Import, And Export Projects
 

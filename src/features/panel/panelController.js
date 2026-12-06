@@ -40,6 +40,7 @@ import {
 	renderSidebarPanel as renderSidebar,
 	renderCanvasPanel as renderCanvas,
 	refreshPanelPlacements,
+	previewSourcePlacements,
 } from './views/panelView.js';
 import { exportPanelLayoutSvg as exportSvg } from './export/svgExporter.js';
 import { SUPPORTED_PANEL_CHART_TYPES } from '../../charts/registries/panel.js';
@@ -81,7 +82,9 @@ export function initPanelController(feedbackFn = null) {
 	panelSubscriptions.push(onStateChange(STATE_EVENTS.PANEL_BLOCK_PROPORTIONS_UPDATED, handleLayoutChange));
 	panelSubscriptions.push(onStateChange(STATE_EVENTS.PANEL_BLOCK_HEIGHT_UPDATED, handleLayoutChange));
 	panelSubscriptions.push(onStateChange(STATE_EVENTS.PANEL_BLOCK_BORDER_UPDATED, handleLayoutChange));
-	panelSubscriptions.push(onStateChange(STATE_EVENTS.PANEL_PLACEMENTS_UPDATED, refreshPanelPlacements));
+	panelSubscriptions.push(onStateChange(STATE_EVENTS.PANEL_PLACEMENTS_UPDATED, ({ count }) => {
+		if (count) refreshPanelPlacements();
+	}));
 }
 
 /**
@@ -275,6 +278,16 @@ export function renderCanvasPanel() {
  *
  * @returns {Result} The download filename and omitted chart count on success, or a failure reason.
  */
+/** Filter preview: draw the slots that follow one source from its previewed rows. */
+export function previewPanelPlacements(datasetId, rows, columns) {
+	previewSourcePlacements(datasetId, rows, columns);
+}
+
+/** End a filter preview: redraw every slot from its stored placement. */
+export function restorePanelPlacements() {
+	refreshPanelPlacements();
+}
+
 export function exportPanelLayoutSvg() {
 	return exportSvg();
 }
