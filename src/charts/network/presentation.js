@@ -39,7 +39,9 @@ export function renderNetworkInto(container, input) {
 		currencies: getChartCurrencies(config, columnCurrencyByName),
 		labels: {
 			...tooltipLabels(t),
-			node: t('chive-chart-control-network-source'),
+			node: t('chive-tooltip-network-node'),
+			sourceColumn: t('chive-chart-control-network-source'),
+			targetColumn: t('chive-chart-control-network-target'),
 			linkWeight: t('chive-chart-control-network-weight'),
 			source: config.source || t('chive-chart-control-network-source'),
 			target: config.target || t('chive-chart-control-network-target'),

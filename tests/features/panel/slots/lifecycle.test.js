@@ -14,7 +14,7 @@ const tooltipMock = vi.hoisted(() => ({
 
 vi.mock('../../../../src/charts/shared/tooltip/tooltip.js', () => tooltipMock);
 
-import { mountSlot, teardownSlot, teardownAllSlots, renderAllSlots, updateSlotSnapshot } from '../../../../src/features/panel/slots/lifecycle.js';
+import { mountSlot, teardownSlot, teardownAllSlots, renderSlotForExport, updateSlotSnapshot } from '../../../../src/features/panel/slots/lifecycle.js';
 import { CHART_DISPOSE_HOOK } from '../../../../src/charts/shared/containerLifecycle.js';
 
 const SIMULATION_KEY = '__chive_network_simulation__';
@@ -291,20 +291,20 @@ describe('panel slot lifecycle', () => {
 		expect(dispatch.renderChartSnapshot).toHaveBeenCalledTimes(1);
 	});
 
-	it('materializes deferred slots for export without duplicating a queued render', () => {
-		vi.stubGlobal('IntersectionObserver', FakeIntersectionObserver);
-		const root = document.createElement('div');
-		const a = sizedContainer();
-		const b = sizedContainer();
-		root.append(a, b);
-		mountSlot(a, { id: 1, type: 'line' }, { deferUntilVisible: true });
-		mountSlot(b, { id: 2, type: 'bar' }, { deferUntilVisible: true });
-		FakeIntersectionObserver.instances[0].trigger(true);
-		renderAllSlots(root);
-		flushFrames();
-		expect(dispatch.renderChartSnapshot).toHaveBeenCalledTimes(2);
-		renderAllSlots(root);
-		expect(dispatch.renderChartSnapshot).toHaveBeenCalledTimes(2);
+	it('copies a matching SVG and redraws a resized export without replacing the original', () => {
+		const source = sizedContainer();
+		const snapshot = { id: 1, type: 'line' };
+		mountSlot(source, snapshot);
+		source.innerHTML = '<svg><path /></svg>';
+		const original = source.firstChild;
+		const matching = sizedContainer();
+		renderSlotForExport(source, matching);
+		expect(matching.innerHTML).toBe(source.innerHTML);
+		expect(matching.firstChild).not.toBe(original);
+		const resized = sizedContainer(500, 310);
+		renderSlotForExport(source, resized);
+		expect(dispatch.renderChartSnapshot).toHaveBeenLastCalledWith(resized, snapshot);
+		expect(source.firstChild).toBe(original);
 	});
 
 	it('falls back to eager rendering without IntersectionObserver', () => {
@@ -346,7 +346,8 @@ describe('panel slot lifecycle', () => {
 		updateSlotSnapshot(container, next);
 		flushFrames();
 		expect(dispatch.renderChartSnapshot).not.toHaveBeenCalled();
-		renderAllSlots(root);
-		expect(dispatch.renderChartSnapshot).toHaveBeenCalledExactlyOnceWith(container, next);
+		const target = sizedContainer();
+		renderSlotForExport(container, target);
+		expect(dispatch.renderChartSnapshot).toHaveBeenCalledExactlyOnceWith(target, next);
 	});
 });

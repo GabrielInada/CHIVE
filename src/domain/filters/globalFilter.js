@@ -28,30 +28,6 @@ export function createEmptyGlobalFilter() {
 	return { rules: [], combine: 'AND' };
 }
 
-/**
- * Build a global filter consisting of a single categorical rule that
- * includes one token. Used by chart tooltip "Show only this" actions.
- * Returns an empty filter when either input is invalid.
- *
- * @param {string} column
- * @param {string} token - Categorical token (use {@link toCategoryToken} on a canonical cell).
- * @returns {GlobalFilter}
- */
-export function createSingleCategoryGlobalFilter(column, token) {
-	if (typeof column !== 'string' || column.trim().length === 0) {
-		return createEmptyGlobalFilter();
-	}
-
-	if (typeof token !== 'string' || token.length === 0) {
-		return createEmptyGlobalFilter();
-	}
-
-	return {
-		rules: [{ column, mode: 'categorical', include: [token] }],
-		combine: 'AND',
-	};
-}
-
 /** @private */
 function ruleHasColumn(rule) {
 	if (!rule || typeof rule !== 'object') return false;
@@ -126,8 +102,8 @@ export function countGlobalFilterRules(rawFilter) {
  * @param {string[]} availableColumns
  * @returns {GlobalFilter}
  */
-export function resolveGlobalFilterForColumns(rawFilter, availableColumns) {
-	const normalized = normalizeGlobalFilter(rawFilter);
+export function resolveGlobalFilterForColumns(rawFilter, availableColumns, numericColumns = []) {
+	const normalized = normalizeGlobalFilter(rawFilter, numericColumns);
 	if (!Array.isArray(availableColumns)) {
 		return createEmptyGlobalFilter();
 	}
@@ -162,6 +138,60 @@ export function applyGlobalFilterRules(rows, rawFilter, numericColumns = []) {
 	return normalized.rules.reduce((acc, rule) => {
 		return applyFilterRuleToRows(acc, rule, numericColumns);
 	}, rows);
+}
+
+/** Replace one rule in a resolved filter, or remove it by passing null. */
+export function replaceFilterRule(filter, index, rule) {
+	if (!filter.rules[index]) return filter;
+	const rules = filter.rules.slice();
+	if (rule) rules[index] = rule;
+	else rules.splice(index, 1);
+	return { ...filter, rules };
+}
+
+/** The persisted single-threshold operators both read the value field. */
+export function setNumericRuleBounds(rule, { min, max }) {
+	if (rule.operator === 'between') return { ...rule, min, max };
+	if (rule.operator === 'gt') return { ...rule, value: min };
+	if (rule.operator === 'lt') return { ...rule, value: max };
+	return rule;
+}
+
+/** Match the same include/exclude precedence as the row predicate. */
+export function getCategorySelection(rule) {
+	const include = new Set(rule.include);
+	const exclude = new Set(rule.exclude);
+	return token => !exclude.has(token) && (include.has(token) || (include.size === 0 && exclude.size > 0));
+}
+
+/** Checking the last excluded value releases the rule. An empty inclusion selects no rows. */
+export function setCategoryTokenChecked(rule, token, checked) {
+	const include = new Set(rule.include);
+	const exclude = new Set(rule.exclude);
+	if (!include.size && exclude.size) {
+		if (checked) exclude.delete(token);
+		else exclude.add(token);
+		return exclude.size ? { ...rule, exclude: [...exclude] } : null;
+	}
+	if (checked) {
+		include.add(token);
+		exclude.delete(token);
+	} else {
+		include.delete(token);
+		if (!include.size) exclude.clear();
+	}
+	return { ...rule, include: [...include], exclude: [...exclude] };
+}
+
+/** Focus a tooltip category while retaining every rule on other columns. */
+export function focusGlobalFilterOnToken(rawFilter, column, token) {
+	const filter = Array.isArray(rawFilter?.rules) ? rawFilter : normalizeGlobalFilter(rawFilter);
+	if (!ruleHasColumn({ column }) || typeof token !== 'string' || !token) return filter;
+	const focused = { column, mode: 'categorical', include: [token], exclude: [] };
+	const first = filter.rules.findIndex(rule => rule.column === column);
+	const rules = filter.rules.filter(rule => rule.column !== column);
+	rules.splice(first < 0 ? rules.length : first, 0, focused);
+	return { rules, combine: 'AND' };
 }
 
 // The token helpers below normalize without numeric columns, so every rule
@@ -312,28 +342,20 @@ export function removeExcludeTokenFromFilter(rawFilter, column, token) {
  * "Add to filter" for the given (column, token). Used by chart tooltips to
  * hide the redundant action when both buttons would do the same thing.
  *
- * Concretely: the action is redundant when the current filter has no rules
- * at all, or has exactly one categorical rule for this column whose include
- * and exclude sets are subsets of {token}.
+ * Only the target column matters. Add edits its first rule, while focusing
+ * replaces all rules on that column with a single inclusion.
  */
 export function isShowOnlyThisRedundant(rawFilter, column, token) {
 	if (typeof column !== 'string' || column.trim().length === 0) return false;
 	if (typeof token !== 'string' || token.length === 0) return false;
 
 	const normalized = normalizeGlobalFilter(rawFilter);
-	const rules = normalized.rules;
+	const rules = normalized.rules.filter(rule => rule.column === column);
 	if (rules.length === 0) return true;
 	if (rules.length > 1) return false;
 
-	const rule = rules[0];
-	if (rule.column !== column) return false;
-
-	const { include, exclude } = rule;
-	if (include.length > 1) return false;
-	if (include.length === 1 && include[0] !== token) return false;
-	if (exclude.length > 1) return false;
-	if (exclude.length === 1 && exclude[0] !== token) return false;
-	return true;
+	const { include, exclude } = rules[0];
+	return include.every(item => item === token) && exclude.every(item => item === token);
 }
 
 /**

@@ -8,6 +8,8 @@ const mocks = vi.hoisted(() => ({
 	translateType: vi.fn(type => type),
 	renderCharts: vi.fn(),
 	updateTabs: vi.fn(),
+	renderGlobalFilterStrip: vi.fn(),
+	previewGlobalFilterStrip: vi.fn(),
 	renderTablePreview: vi.fn(),
 	renderNumericStats: vi.fn(),
 	renderCategoricalStats: vi.fn(),
@@ -29,6 +31,11 @@ vi.mock('../../../src/features/datasetWorkspace/views/tabsView.js', () => ({
 	updateTabs: mocks.updateTabs,
 }));
 
+vi.mock('../../../src/features/datasetWorkspace/views/globalFilterStrip.js', () => ({
+	renderGlobalFilterStrip: mocks.renderGlobalFilterStrip,
+	previewGlobalFilterStrip: mocks.previewGlobalFilterStrip,
+}));
+
 vi.mock('../../../src/features/datasetWorkspace/views/tablePreviewView.js', () => ({
 	renderTablePreview: mocks.renderTablePreview,
 }));
@@ -46,7 +53,7 @@ vi.mock('../../../src/features/datasetWorkspace/dialogs/globalFilterDialog.js', 
 	openGlobalFilterDialog: mocks.openGlobalFilterDialog,
 }));
 
-import { renderDatasetWorkspace } from '../../../src/features/datasetWorkspace/workspaceView.js';
+import { previewDatasetWorkspace, renderDatasetWorkspace } from '../../../src/features/datasetWorkspace/workspaceView.js';
 import { deriveShownDataset } from '../../../src/domain/datasets/shownDataset.js';
 
 const ROWS = [{ region: 'A', value: 1 }, { region: 'B', value: 2 }];
@@ -106,13 +113,10 @@ describe('renderDatasetWorkspace global filter behavior', () => {
 		expect(mocks.renderTablePreview).toHaveBeenCalledWith(shown.rows, COLUMNS, 10);
 		expect(mocks.renderNumericStats).toHaveBeenCalledWith(shown.rows, COLUMNS);
 		expect(mocks.renderCategoricalStats).toHaveBeenCalledWith(shown.rows, COLUMNS);
-		const triggerState = mocks.updateTabs.mock.calls[0][2].triggerState;
-		expect(triggerState).toEqual(expect.objectContaining({
-			hasDataset: true,
-			filteredCount: 1,
-			totalCount: 2,
-		}));
-		expect(triggerState.globalFilter.rules[0]).toEqual(expect.objectContaining({
+		const strip = mocks.renderGlobalFilterStrip.mock.calls[0][1];
+		expect(strip.dataset).toBe(shown.dataset);
+		expect(strip.filteredCount).toBe(1);
+		expect(strip.filter.rules[0]).toEqual(expect.objectContaining({
 			column: 'region',
 			include: ['v:A'],
 		}));
@@ -164,12 +168,13 @@ describe('renderDatasetWorkspace global filter behavior', () => {
 
 		render(dataset, { onDatasetConfigChange });
 
-		await mocks.updateTabs.mock.calls[0][2].onGlobalFilterOpen();
+		await mocks.renderGlobalFilterStrip.mock.calls[0][1].onOpen({ addRule: true });
 
 		expect(mocks.openGlobalFilterDialog).toHaveBeenCalledWith(expect.objectContaining({
 			rows: dataset.rows,
 			allColumns: ['region', 'value'],
 			numericColumns: ['value'],
+			addRule: true,
 			initialFilter: expect.objectContaining({ rules: [] }),
 			translate: mocks.t,
 		}));
@@ -197,8 +202,8 @@ describe('renderDatasetWorkspace global filter behavior', () => {
 		// Checked before any dialog/token callback runs: those still write config
 		// legitimately, but the render itself must not.
 		expect(onDatasetConfigChange).not.toHaveBeenCalled();
-		const triggerState = mocks.updateTabs.mock.calls[0][2].triggerState;
-		expect(triggerState.globalFilter.rules).toEqual(expectedRules);
+		const strip = mocks.renderGlobalFilterStrip.mock.calls[0][1];
+		expect(strip.filter.rules).toEqual(expectedRules);
 		expect(mocks.renderTablePreview.mock.calls[0][0]).toHaveLength(expectedPreviewRows);
 	});
 
@@ -246,16 +251,51 @@ describe('renderDatasetWorkspace global filter behavior', () => {
 
 		mocks.openGlobalFilterDialog.mockResolvedValueOnce({ action: 'clear', filter: cleared });
 		render(dataset, { onDatasetConfigChange });
-		await mocks.updateTabs.mock.calls.at(-1)[2].onGlobalFilterOpen();
+		await mocks.renderGlobalFilterStrip.mock.calls.at(-1)[1].onOpen({ focusRuleIndex: 0 });
 		expect(onDatasetConfigChange).toHaveBeenCalledWith({ globalFilter: cleared });
 
 		mocks.openGlobalFilterDialog.mockResolvedValueOnce(null);
 		render(dataset, { onDatasetConfigChange });
-		await mocks.updateTabs.mock.calls.at(-1)[2].onGlobalFilterOpen();
+		await mocks.renderGlobalFilterStrip.mock.calls.at(-1)[1].onOpen({ focusRuleIndex: 0 });
 		expect(onDatasetConfigChange).toHaveBeenCalledTimes(1);
 
 		render(dataset, { onDatasetConfigChange: null });
-		await mocks.updateTabs.mock.calls.at(-1)[2].onGlobalFilterOpen();
+		await mocks.renderGlobalFilterStrip.mock.calls.at(-1)[1].onOpen({ focusRuleIndex: 0 });
 		expect(mocks.openGlobalFilterDialog).toHaveBeenCalledTimes(2);
+	});
+});
+
+describe('previewDatasetWorkspace', () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+		setupDom();
+	});
+
+	it('hands the strip the preview callback only when it can also commit', () => {
+		const onGlobalFilterPreview = vi.fn();
+		render(makeDataset(), { onGlobalFilterPreview });
+		expect(mocks.renderGlobalFilterStrip.mock.calls[0][1].onPreview).toBe(onGlobalFilterPreview);
+		render(makeDataset(), { onGlobalFilterPreview, onDatasetConfigChange: null });
+		expect(mocks.renderGlobalFilterStrip.mock.calls[1][1].onPreview).toBeNull();
+	});
+
+	it.each([
+		['preview', 'rows'],
+		['charts', 'charts'],
+		['panel', null],
+	])('redraws only what the %s tab shows, plus the strip count', (activeTab, drawn) => {
+		const onDatasetConfigChange = vi.fn();
+		const shown = deriveShownDataset(makeDataset({
+			chartConfig: { activeTab, globalFilter: { rules: [{ column: 'value', mode: 'numeric', operator: 'gt', value: '1' }] } },
+		}));
+		previewDatasetWorkspace(shown, { previewRows: 10, onDatasetConfigChange });
+		expect(mocks.previewGlobalFilterStrip).toHaveBeenCalledWith(null, 1);
+		expect(mocks.renderTablePreview).toHaveBeenCalledTimes(drawn === 'rows' ? 1 : 0);
+		expect(mocks.renderNumericStats).toHaveBeenCalledTimes(drawn === 'rows' ? 1 : 0);
+		expect(mocks.renderCategoricalStats).toHaveBeenCalledTimes(drawn === 'rows' ? 1 : 0);
+		expect(mocks.renderCharts.mock.calls).toEqual(drawn === 'charts' ? [[shown, onDatasetConfigChange]] : []);
+		expect(mocks.renderColumnControlsDOM).not.toHaveBeenCalled();
+		expect(mocks.renderGlobalFilterStrip).not.toHaveBeenCalled();
+		expect(mocks.updateTabs).not.toHaveBeenCalled();
 	});
 });

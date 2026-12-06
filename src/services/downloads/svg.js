@@ -77,7 +77,7 @@ export function captureSvgMarkupFromContainer(containerId) {
  *
  * @param {string} svgMarkup
  * @param {string} fileNameBase - Pre-sanitized base name (extension is appended).
- * @returns {Result} `{ ok: true }` on success; `{ ok: false, reason: 'empty-markup' }` when `svgMarkup` is falsy.
+ * @returns {Result} The download filename on success, or `empty-markup`.
  */
 export function downloadSvgMarkup(svgMarkup, fileNameBase) {
 	if (!svgMarkup) return fail('empty-markup');
@@ -90,7 +90,7 @@ export function downloadSvgMarkup(svgMarkup, fileNameBase) {
 	anchor.click();
 	anchor.remove();
 	URL.revokeObjectURL(url);
-	return ok();
+	return ok({ fileName: anchor.download });
 }
 
 /**

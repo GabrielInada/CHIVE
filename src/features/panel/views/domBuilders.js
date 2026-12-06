@@ -302,7 +302,6 @@ export function createPanelSlotElement({
 			lock.type = 'button';
 			lock.className = 'panel-follow-lock';
 			lock.dataset.panelFollow = '1';
-			lock.setAttribute('aria-label', translate('chive-panel-lock-view'));
 			const help = document.createElement('span');
 			help.className = 'panel-follow-help visually-hidden';
 			help.id = `panel-follow-${blockId}-${slotId}-help`;
@@ -381,6 +380,7 @@ export function updatePlacementControls(slot, placement, translate) {
 	const help = slot.querySelector('.panel-follow-help');
 	if (!lock || !help || !placement) return;
 	lock.setAttribute('aria-pressed', String(!placement.followGlobalFilter));
+	lock.textContent = translate(placement.followGlobalFilter ? 'chive-panel-follows-filter' : 'chive-panel-frozen');
 	// Keep unavailable locks focusable so their explanation remains discoverable.
 	lock.setAttribute('aria-disabled', String(placement.sourceStatus !== 'available'));
 	help.textContent = placement.sourceStatus === 'available'

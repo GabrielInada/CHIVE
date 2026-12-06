@@ -107,6 +107,7 @@ export function renderFileList(datasets, activeIndex, onSelect, onRemove, onCrea
 
   const filterStatus = document.createElement('div');
   filterStatus.className = 'files-filter-status';
+  filterStatus.hidden = datasets.length === 0;
   tools.appendChild(filterStatus);
 
   const paginationId = 'files-pagination';
@@ -197,10 +198,14 @@ export function renderFileList(datasets, activeIndex, onSelect, onRemove, onCrea
   sampleDatasetsButton.className = 'btn-secondary btn-sample-datasets';
   sampleDatasetsButton.id = 'btn-sample-datasets';
   sampleDatasetsButton.textContent = t('chive-btn-sample-datasets');
-  sampleDatasetsButton.addEventListener('click', async () => {
+  const chooseSampleDataset = async () => {
     const selected = await openSampleDatasetsDialog({ translate: t });
     if (!selected) return;
     onLoadSampleDataset?.(selected);
-  });
+  };
+  sampleDatasetsButton.addEventListener('click', chooseSampleDataset);
   joinActions.appendChild(sampleDatasetsButton);
+
+  const emptySampleButton = document.getElementById(FILE_IDS.emptySampleButton);
+  if (emptySampleButton) emptySampleButton.onclick = chooseSampleDataset;
 }

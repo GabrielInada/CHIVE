@@ -404,8 +404,9 @@ treemap, bubble, network, and scatter:
 - **Click pins** a tooltip that stays open. The bar passes `togglePinnedFilterTooltip` its
   clicked SVG mark, category column and the bar's category token, with the `filterCallbacks` bag as
   Visualizations supplied it. The shared module reads the token's state in the global
-  filter and offers the actions that apply: focus on this value ("show only this", left out
-  when it would give the same filter as adding the value), then add to the global filter and
+  filter. “Show only this” replaces this column's rules with a single included value and
+  preserves the other columns' rules. It is hidden when adding this value has the same
+  effect on the column. The other actions are add to the global filter and
   exclude ("hide this") for a value the filter does not name, remove from the filter for an
   included value, or bring back an excluded one. An included or excluded value also gets a
   filter-state badge. Presentation supplies the translated action and badge text as
@@ -480,9 +481,8 @@ on top of that.
 ## 11. SVG and export
 
 The renderer emits pure SVG (`<rect>` bars, `<g>` axes, `<text>` labels) with no `<canvas>`
-or embedded raster, which is what makes direct SVG export work. The panel exporter clones
-the live `<svg>` from the slot. There is no special export path for bars; the same nodes the
-screen shows are what gets serialized.
+or embedded raster, which is what makes direct SVG export work. The panel exporter uses
+the same renderer to fit bars and labels to the saved template.
 
 ---
 

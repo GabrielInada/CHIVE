@@ -24,6 +24,7 @@
 
 import { isValidHexColor } from '../../utils/colorUtils.js';
 import { PANEL_TEMPLATES } from '../../domain/panel/layoutTemplates.js';
+import { capturePlacement, getPlacementSource } from '../../domain/panel/placements.js';
 
 function isPlainObject(value) {
 	if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
@@ -474,10 +475,17 @@ export function assignChartToPanelBlockSlotState(
 		throw new Error(`Chart ${chartId} not found`);
 	}
 
-	if (block.slots[slotId] === normalizedId && !block.placements?.[slotId]) {
+	if (block.slots[slotId] === normalizedId) {
 		return { ok: true, changed: false, normalizedId };
 	}
+	const source = getPlacementSource(chart, appState.data.datasets);
+	const placement = source && capturePlacement(source);
 	block.slots[slotId] = normalizedId;
-	if (block.placements) delete block.placements[slotId];
+	if (placement) {
+		block.placements ??= {};
+		block.placements[slotId] = placement;
+	} else if (block.placements) {
+		delete block.placements[slotId];
+	}
 	return { ok: true, changed: true, normalizedId };
 }

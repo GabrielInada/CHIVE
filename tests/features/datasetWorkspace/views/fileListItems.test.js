@@ -88,4 +88,10 @@ describe('fileListItems', () => {
 		invalid.click();
 		expect(onSelect).not.toHaveBeenCalled();
 	});
+
+	it.each(['', 'leftover search'])('shows the empty workspace message with query "%s" and no datasets', filter => {
+		const list = document.createElement('div');
+		renderFileListDOM({ list, datasets: [], activeIndex: -1, translate: key => key, filter });
+		expect(list.textContent).toBe('chive-files-empty');
+	});
 });

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as appState from '../../../src/state/appState.js';
 
 const baixarSvgMarkupMock = vi.fn((svgMarkup, fileNameBase) => {
@@ -8,6 +8,7 @@ const baixarSvgMarkupMock = vi.fn((svgMarkup, fileNameBase) => {
     ok: true,
     svgMarkup,
     fileNameBase,
+    fileName: `${fileNameBase}.svg`,
   };
 });
 
@@ -43,9 +44,7 @@ function rect(left, top, width, height) {
 
 /**
  * Inject a live <svg> into each chart-bearing slot's .panel-chart-container.
- * After Phase 1, the exporter clones the LIVE SVG from the DOM (no longer reads
- * a serialized svgMarkup string from state). Tests that exercise export geometry
- * therefore need to put real SVG elements in the slots before calling export.
+ * These geometry fixtures use already-rendered SVGs for each occupied slot.
  */
 function injectLiveSlotSvgs() {
   document.querySelectorAll('[data-panel-slot][data-panel-chart-id] .panel-chart-container').forEach(chartContainer => {
@@ -72,9 +71,19 @@ function resetAppStateForTest() {
 }
 
 describe('panelController export composition', () => {
+  afterEach(() => vi.restoreAllMocks());
+
   beforeEach(() => {
     resetAppStateForTest();
     setupDom();
+    // jsdom has no CSS layout. Give each export slot its fixture's rectangle.
+    const canvas = document.getElementById('panel-layout-canvas');
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function () {
+      if (this.matches('.panel-export-canvas')) return canvas.getBoundingClientRect();
+      const slot = this.closest('.panel-export-canvas [data-panel-slot]');
+      if (!slot) return rect(0, 0, 0, 0);
+      return canvas.querySelector(`[data-panel-block-id="${slot.dataset.panelBlockId}"][data-panel-slot="${slot.dataset.panelSlot}"]`).getBoundingClientRect();
+    });
     baixarSvgMarkupMock.mockClear();
     window.matchMedia = () => ({
       matches: false,

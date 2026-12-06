@@ -9,6 +9,7 @@ import { t } from '../../../services/i18nService.js';
 import { CHART_CONTAINERS } from '../../../charts/workspaceDomIds.js';
 import { clearChartContainer } from '../../../charts/shared/containerLifecycle.js';
 import { updateTabs } from './tabsView.js';
+import { renderGlobalFilterStrip } from './globalFilterStrip.js';
 import { VIEW_IDS, FILE_IDS, BADGE_IDS, WORKSPACE_ACTION_IDS } from '../domIds.js';
 
 /**
@@ -39,14 +40,8 @@ export function renderEmptyState() {
   if (els.emptyState) els.emptyState.hidden = false;
   if (els.dataState) els.dataState.hidden = true;
   if (els.resultTabs) els.resultTabs.hidden = false;
-  updateTabs('preview', null, {
-    triggerState: {
-      hasDataset: false,
-      globalFilter: null,
-      filteredCount: 0,
-      totalCount: 0,
-    },
-  });
+  updateTabs('preview', null);
+  renderGlobalFilterStrip(document.getElementById(VIEW_IDS.filterStrip), null);
   if (els.tableContainer) els.tableContainer.replaceChildren();
   if (els.statsContainer) els.statsContainer.replaceChildren();
   if (els.categoricalStatsContainer) els.categoricalStatsContainer.replaceChildren();

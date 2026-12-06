@@ -8,6 +8,7 @@ export const VIEW_IDS = {
 	emptyState: 'empty-state',
 	dataState: 'data-state',
 	resultTabs: 'result-tabs',
+	filterStrip: 'global-filter-strip',
 	tableContainer: 'table-container',
 	statsContainer: 'container-stats',
 	categoricalStatsContainer: 'container-cat-stats',
@@ -21,6 +22,7 @@ export const FILE_IDS = {
 	fileInput: 'file-input',
 	decimalSeparator: 'upload-decimal-separator',
 	uploadZone: 'upload-zone',
+	emptySampleButton: 'btn-empty-sample-datasets',
 	fileSummary: 'file-summary-text',
 	fileListContent: 'file-list-content',
 };

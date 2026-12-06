@@ -211,16 +211,20 @@ keeps the selection, so switching back restores it.
 - **Global filters.** The global filter applies a multi-rule pipeline to the active dataset
   before any chart reads it (`src/domain/filters/datasetFilter.js`, with the pipeline in
   `globalFilter.js` and single-rule primitives in `filterRule.js`). A categorical rule includes
-  or excludes values; a numeric rule filters by range or comparison. Charts always render the
-  filtered rows. A rule keeps applying while its column is hidden from the column list, so the
-  table, statistics, charts, and panel snapshots always show the same rows.
+  or excludes values. A numeric rule filters by range or comparison. The **Filters** strip
+  shows the active dataset and row counts on every tab. Slider bounds and category counts
+  come from the full source, so you can widen a filter again. A rule on a hidden column
+  still applies. In Visualizations, **Show only this** replaces the selected column's rules
+  and preserves the rules on other columns.
 - **Missing-value bucket.** Missing values do not fragment a categorical series: they
   collapse into one bucket, labeled `N/A` in grouping and `(missing)` in the filter dialog.
 - **Panel snapshots.** Adding a chart to the dashboard panel snapshots the current
   global-filtered rows and every dataset column alongside the chart type and config
   (`panelController.addChartToPanel`). A column hidden from the column list keeps its type,
-  so line and scatter axes read the same on the panel as in Visualizations. Later edits to the dataset or filters do not retro-change
-  a chart already placed on the panel until it is re-added.
+  so line and scatter axes read the same on the panel as in Visualizations. New placements
+  with a source show **Follows filter** and capture its current rows at drop time. For a
+  comparison, freeze one slot, change the filter, and place the chart in another slot.
+  Select **Frozen** to resume following. Re-add a chart to capture new chart settings.
 
 ## Common empty states
 

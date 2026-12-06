@@ -9,6 +9,7 @@
  *
  * @typedef {import('../../types.js').ShownDataset} ShownDataset
  * @typedef {import('../../types.js').ChartConfig} ChartConfig
+ * @typedef {import('../../types.js').GlobalFilter} GlobalFilter
  */
 
 import { t, getLocale, translateType } from '../../services/i18nService.js';
@@ -16,12 +17,60 @@ import { PREVIEW_DEFAULT_ROWS, PREVIEW_MIN_ROWS } from '../../config/limits.js';
 
 import { renderCharts } from './views/chartsView.js';
 import { updateTabs } from './views/tabsView.js';
+import { renderGlobalFilterStrip, previewGlobalFilterStrip } from './views/globalFilterStrip.js';
 import { renderTablePreview } from './views/tablePreviewView.js';
 import { renderNumericStats, renderCategoricalStats } from './views/statsView.js';
 import { renderColumnControlsDOM } from './views/columnControlsView.js';
 import { VIEW_IDS, FILE_IDS, BADGE_IDS, WORKSPACE_ACTION_IDS } from './domIds.js';
 import { openGlobalFilterDialog } from './dialogs/globalFilterDialog.js';
 import { openCurrencyDialog } from './dialogs/currencyDialog.js';
+
+/** @private */
+function resolveRowLimit(previewRows) {
+  return Number(previewRows) > 0 ? Number(previewRows) : PREVIEW_DEFAULT_ROWS;
+}
+
+/**
+ * The row badge, table preview and statistics, all drawn from the shown rows.
+ *
+ * @private
+ * @param {ShownDataset} shown
+ * @param {number} rowLimit
+ */
+function renderRowPreview({ dataset, rows: filteredRows, visibleColumns }, rowLimit) {
+  document.getElementById(BADGE_IDS.rows).textContent = t(
+    'chive-badge-preview',
+    filteredRows.length.toLocaleString(getLocale()),
+    Math.min(rowLimit, filteredRows.length),
+    visibleColumns.length,
+    dataset.columns.length
+  );
+  renderTablePreview(filteredRows, visibleColumns, rowLimit);
+  renderNumericStats(filteredRows, visibleColumns);
+  renderCategoricalStats(filteredRows, visibleColumns);
+}
+
+/**
+ * Redraw what the active tab shows from a shown dataset derived with a moving
+ * filter control's unsaved filter. The strip only updates its row count, so the
+ * drag keeps its thumb. The column list, the hidden tabs and the controls sidebar
+ * keep their committed render until the change lands.
+ *
+ * @param {ShownDataset} shown
+ * @param {Object} [options]
+ * @param {number} [options.previewRows=PREVIEW_DEFAULT_ROWS]
+ * @param {((partial: Partial<ChartConfig>) => void) | null} [options.onDatasetConfigChange] - Tooltip filter actions, as in the full render.
+ * @returns {void}
+ */
+export function previewDatasetWorkspace(shown, {
+  previewRows = PREVIEW_DEFAULT_ROWS,
+  onDatasetConfigChange = null,
+} = {}) {
+  previewGlobalFilterStrip(document.getElementById(VIEW_IDS.filterStrip), shown.rows.length);
+  const tab = shown.dataset.chartConfig.activeTab;
+  if (tab === 'charts') renderCharts(shown, onDatasetConfigChange);
+  else if (tab !== 'panel') renderRowPreview(shown, resolveRowLimit(previewRows));
+}
 
 /**
  * Render the main data-interface for the active dataset: tabs, table
@@ -37,6 +86,7 @@ import { openCurrencyDialog } from './dialogs/currencyDialog.js';
  * @param {((rows: number) => void) | null} [options.onPreviewRowsChange]
  * @param {((names: string[]) => void) | null} [options.onColumnSelectionChange]
  * @param {((partial: Partial<ChartConfig>) => void) | null} [options.onDatasetConfigChange] - Receives tab, global filter and tooltip filter changes.
+ * @param {((filter: GlobalFilter | null) => void) | null} [options.onGlobalFilterPreview] - Receives a moving filter control's unsaved filter; `null` ends the preview.
  * @param {((name: string, options: Object) => Object) | null} [options.onColumnCurrencyChange] - Applies one column format atomically.
  * @returns {void}
  */
@@ -45,6 +95,7 @@ export function renderDatasetWorkspace(shown, {
   onPreviewRowsChange = null,
   onColumnSelectionChange = null,
   onDatasetConfigChange = null,
+  onGlobalFilterPreview = null,
   onColumnCurrencyChange = null,
 } = {}) {
   const { dataset, rows: filteredRows, filter: safeGlobalFilter, visibleColumns } = shown;
@@ -93,14 +144,16 @@ export function renderDatasetWorkspace(shown, {
     }) : null,
   });
 
-  updateTabs(config.activeTab, onDatasetConfigChange, {
-    triggerState: {
-      hasDataset: true,
-      globalFilter: safeGlobalFilter,
-      filteredCount: filteredRows.length,
-      totalCount: rows.length,
-    },
-    onGlobalFilterOpen: async () => {
+  updateTabs(config.activeTab, onDatasetConfigChange);
+  renderGlobalFilterStrip(document.getElementById(VIEW_IDS.filterStrip), {
+    dataset,
+    filter: safeGlobalFilter,
+    filteredCount: filteredRows.length,
+    translate: t,
+    locale: getLocale(),
+    onChange: onDatasetConfigChange && (globalFilter => onDatasetConfigChange({ globalFilter })),
+    onPreview: onDatasetConfigChange && onGlobalFilterPreview,
+    onOpen: async options => {
       if (!onDatasetConfigChange) return;
       const result = await openGlobalFilterDialog({
         rows,
@@ -108,6 +161,7 @@ export function renderDatasetWorkspace(shown, {
         numericColumns: numericNames,
         initialFilter: safeGlobalFilter,
         translate: t,
+        ...options,
       });
       if (!result) return;
       if (result.action === 'apply' || result.action === 'clear') {
@@ -116,9 +170,7 @@ export function renderDatasetWorkspace(shown, {
     },
   });
 
-  const rowLimit = Number(previewRows) > 0
-    ? Number(previewRows)
-    : PREVIEW_DEFAULT_ROWS;
+  const rowLimit = resolveRowLimit(previewRows);
   const rowSelector = document.getElementById('select-preview-rows');
   if (rowSelector) {
     rowSelector.value = String(rowLimit);
@@ -129,17 +181,7 @@ export function renderDatasetWorkspace(shown, {
       onPreviewRowsChange(nextRows);
     };
   }
-  document.getElementById(BADGE_IDS.rows).textContent = t(
-    'chive-badge-preview',
-    filteredRows.length.toLocaleString(getLocale()),
-    Math.min(rowLimit, filteredRows.length),
-    visibleColumns.length,
-    columns.length
-  );
-
-  renderTablePreview(filteredRows, visibleColumns, rowLimit);
-  renderNumericStats(filteredRows, visibleColumns);
-  renderCategoricalStats(filteredRows, visibleColumns);
+  renderRowPreview(shown, rowLimit);
   renderCharts(shown, onDatasetConfigChange);
 
   document.getElementById(WORKSPACE_ACTION_IDS.advanceButton).disabled = false;

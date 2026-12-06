@@ -14,8 +14,8 @@ developer docs.
 
 Start from either a bundled sample dataset or a local file.
 
-- Use **Load sample dataset** when you want a quick example for charts, filters,
-  joins, or panel export. Samples are bundled static files, so they load from
+- Choose **Load sample dataset** in the empty workspace or the file sidebar
+  for a quick example for charts, filters, joins, or panel export. Samples load from
   the same host as CHIVE.
 - Upload CSV-like text files (`.csv`, `.tsv`, `.dsv`, `.txt`) or JSON files
   from your machine. CSV-like files use delimiter detection for comma,
@@ -68,9 +68,18 @@ charts.
   shows an empty-state message that names what to fix.
 - Use the sidebar controls for aggregation, colors, labels, sorting, limits,
   axes, and chart-specific options.
-- Use global filters to focus the active dataset before charting. Global filters
-  apply before every chart reads the rows. Hiding a column does not turn off its
-  filter rules.
+- On Preview, Visualizations, and Panel, **Filters** names the active dataset
+  and shows how many rows pass its rules. Choose **+ Add**, select a column,
+  set up the rule, and choose **Apply**. Each row must match every rule,
+  including rules on hidden columns.
+- Adjust a range by moving either thumb. The table, the charts or the
+  following panel charts on the current tab update as you drag. Release the
+  thumb, or use the arrow keys, to apply and save the change. Check the
+  categories you want to keep. **More values…**
+  opens the searchable list. The gear edits a rule, including an exact numeric
+  value, and **×** removes it. Collapsing the strip keeps the filter active.
+- In a pinned visualization tooltip, **Show only this** selects one value
+  for that column. The strip shows the change alongside your other rules.
 - Chart edits affect the active dataset's current chart configuration. Charts
   already saved to the dashboard panel remain unchanged until you add them again.
 
@@ -112,12 +121,23 @@ Add useful chart states to the dashboard panel when you want a composed output.
 - Arrange chart snapshots into panel blocks and slots.
 - Change panel block templates, proportions, height, and borders from the panel
   controls.
-- Export the panel as SVG when you need a static graphic. Canvas-based
-  charts (the 3D scatter) have no SVG output yet: the export completes
-  without them and tells you how many were left out.
+- **Export SVG** downloads `panel-layout.svg` using the saved block templates
+  and proportions. A three-column block exports with three charts side by side
+  even when they wrap on screen. The download message names the file and gives
+  the number of omitted charts when a slot has no SVG output, such as 3D scatter.
 
-Panel snapshots are intentionally independent of later dataset edits. Re-add a
-chart when you want the panel to reflect updated data, filters, or settings.
+A newly placed chart shows **Follows filter** and draws its source dataset's
+current rows. To compare two views, drop a chart into one slot and click
+**Follows filter** to freeze it. Change the filter and drop the same saved
+chart into a second slot. The first keeps its rows and the second follows
+subsequent changes. Click **Frozen** to reconnect the first slot to the
+current filter. Dropping the same chart back onto its own slot keeps its state.
+
+On a panel with several sources, use the dataset list to select the dataset
+named in the filter strip. Each chart follows its own source. Older placements
+open as saved. A chart whose source is unavailable keeps its captured rows.
+To update a saved chart's settings, add the newly configured chart from
+Visualizations.
 
 ## Save, Import, And Export Projects
 

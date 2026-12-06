@@ -6,6 +6,7 @@ const LABELS = {
 	close: 'Close', category: 'Category', measure: 'Value', percentage: 'Percentage',
 	other: 'Other', missing: '(missing)', group: 'Group', children: 'Children', level: 'Level',
 	node: 'Node', linkWeight: 'Weight', source: 'Source', target: 'Target',
+	sourceColumn: 'Source column', targetColumn: 'Target column',
 	xAxis: 'X', yAxis: 'Y', index: 'Index', count: 'Count',
 	regressionSlope: 'Slope', regressionIntercept: 'Intercept', regressionR2: 'R²',
 	regressionN: 'Points', regressionGroup: 'Group',

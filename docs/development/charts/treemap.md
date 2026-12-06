@@ -306,7 +306,7 @@ interaction layer on top of that.
 ## 11. SVG and export
 
 Pure SVG: a `<g>` of per-tile `<g>` groups, each holding a `<rect>` and optional `<text>`
-labels. The panel exporter clones the live `<svg>`; there is no separate export path.
+labels. The panel exporter uses the same SVG renderer at the saved template's slot size.
 
 ---
 

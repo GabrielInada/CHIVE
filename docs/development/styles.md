@@ -109,7 +109,7 @@ normally precede its state and interaction selectors.
 
 | File | Purpose |
 |---|---|
-| `messages.css` | Polite notices, persistent errors, progress, the layered `[hidden]` guard, and reduced-motion overrides |
+| `messages.css` | Polite notices, persistent errors, progress, shared visibility guards, and reduced-motion overrides |
 
 ### Page-specific
 
@@ -129,7 +129,7 @@ Do not mirror an accessible state onto `<body>` solely for CSS.
 
 The sidebar is a named inline-size container. At desktop widths, the workspace
 sets its width to 74px when the toggle has `aria-expanded="false"`; a
-`@container sidebar (max-width: 120px)` rule hides
+`@container sidebar (max-width: 120px)` rule in the final feedback layer hides
 `.sidebar-expanded-only`. At 900px and below, the workspace stacks and the
 same toggle becomes a labeled controls disclosure, initially closed. Desktop
 and narrow disclosure choices are kept separately for the session; neither
@@ -146,7 +146,9 @@ follow the available width, chart type, and landscape height bounds. Proportion
 and height resize handles are hidden while reflowed. Saved block heights live
 in `--panel-block-min-height`, which only the wider layout uses; reflow never
 rewrites stored heights, proportions, templates, or slot order. On narrow
-screens the dashboard uses document scrolling.
+screens the dashboard uses document scrolling. A three-column block shows a
+hint whenever its charts wrap. SVG downloads use a separate 1280px-wide canvas
+with the saved template, proportions, block heights, and borders.
 
 The compact Controls button shares the sidebar toggle state. Block editing
 controls use native details disclosures, initially closed on narrow screens;
@@ -159,8 +161,8 @@ Dashboard slots and sidebar thumbnails use IntersectionObserver to render near
 the viewport. Their CSS reserves space before rendering, and their controls and
 accessible chart names remain available. Resize notifications only redraw when
 the renderer's width or slot height actually changes; hidden/offscreen slots
-catch up when visible. Expanded charts render immediately. SVG export explicitly
-materializes every slot first, so deferred charts are included. Browsers without
+catch up when visible. Expanded charts render immediately. SVG export draws
+deferred charts and resizes chart content for its own slots. Browsers without
 IntersectionObserver use the eager rendering fallback.
 
 The native modal adapter observes VisualViewport while a dialog is open. Its

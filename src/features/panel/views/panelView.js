@@ -228,6 +228,28 @@ export function renderCanvasPanel(callbacks) {
 	});
 }
 
+/**
+ * Draw the following slots of one source from the rows a filter control is
+ * previewing, with no copy and no state write. refreshPanelPlacements returns
+ * each slot to its stored placement.
+ *
+ * @param {string} datasetId
+ * @param {Array<Object<string, *>>} rows - The source's rows under the previewed filter.
+ * @param {Array<Object>} columns - The source's columns, as a placement capture stores them.
+ */
+export function previewSourcePlacements(datasetId, rows, columns) {
+	const canvas = document.getElementById(PANEL_DOM_IDS.canvas);
+	canvas?.querySelectorAll('[data-panel-slot][data-panel-chart-id]').forEach(slot => {
+		const placement = getPanelPlacement(slot.dataset.panelBlockId, slot.dataset.panelSlot);
+		if (!placement?.followGlobalFilter || placement.snapshot.sourceDatasetId !== datasetId) return;
+		updateSlotSnapshot(slot.querySelector('.panel-chart-container'), {
+			...placement.snapshot,
+			dataSnapshot: rows,
+			columnsSnapshot: columns,
+		});
+	});
+}
+
 /** Filter-only refreshes preserve sidebar previews, slot DOM, focus, and observers. */
 export function refreshPanelPlacements() {
 	const canvas = document.getElementById(PANEL_DOM_IDS.canvas);
@@ -351,6 +373,12 @@ function createBlockElement(block, { index, totalBlocks, desktopDnd, callbacks, 
 	controlsBody.append(header.querySelector('.panel-block-actions'), templateSelect, borderControls);
 	controls.append(summary, controlsBody);
 	blockEl.appendChild(controls);
+	if (layout.cssClass === 'template-3col') {
+		const hint = document.createElement('p');
+		hint.className = 'panel-reflow-hint';
+		hint.textContent = t('chive-panel-three-column-reflow');
+		blockEl.appendChild(hint);
+	}
 	blockEl.appendChild(gridDiv);
 
 	return { blockEl, gridDiv };
