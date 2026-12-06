@@ -112,7 +112,7 @@ async function launchChrome(profileDir) {
 		'--no-first-run',
 		'--no-default-browser-check',
 		'--disable-extensions',
-		'--window-size=1366,900',
+		'--window-size=1366,768',
 		'about:blank',
 	];
 	// Ubuntu runners block the user namespaces Chrome's sandbox needs. The page
@@ -247,6 +247,26 @@ async function click(cdp, sessionId, selector) {
 	await evaluate(cdp, sessionId, `document.querySelector(${JSON.stringify(selector)}).click()`);
 }
 
+async function downloadPanelGeometry(cdp, page, workDir) {
+	await click(cdp, page, '#btn-export-panel');
+	const file = path.join(workDir, 'panel-layout.svg');
+	const deadline = Date.now() + STEP_TIMEOUT_MS;
+	while (!existsSync(file) && Date.now() < deadline) await delay(100);
+	const markup = await readFile(file, 'utf8');
+	await rm(file);
+	return evaluate(cdp, page, `(() => {
+		const svg = new DOMParser().parseFromString(${JSON.stringify(markup)}, 'image/svg+xml').documentElement;
+		return {
+			viewBox: svg.getAttribute('viewBox'),
+			charts: [...svg.children].filter(el => el.localName === 'svg').map(chart => ({
+				x: Number(chart.getAttribute('x')), y: Number(chart.getAttribute('y')),
+				width: Number(chart.getAttribute('width')), height: Number(chart.getAttribute('height')),
+				viewBox: chart.getAttribute('viewBox'),
+			})),
+		};
+	})()`);
+}
+
 let stepProblemsBefore = 0;
 
 async function step(name, fn) {
@@ -289,6 +309,18 @@ async function run(cdp, page, origin, workDir, sessionNames) {
 		));
 	});
 
+	await step('sample datasets are reachable without scrolling the empty workspace', async () => {
+		const visible = await evaluate(cdp, page, `(() => {
+			const button = document.querySelector('#empty-state button');
+			const rect = button?.getBoundingClientRect();
+			return rect?.height > 0 && rect.top >= 0 && rect.bottom <= innerHeight;
+		})()`);
+		if (!visible) return report('empty workspace', 'sample action is outside the viewport or missing');
+		await click(cdp, page, '#empty-state button');
+		await waitFor(cdp, page, 'sample picker', "Boolean(document.querySelector('dialog[open] [data-sample-dataset-id]'))");
+		await click(cdp, page, '.sample-datasets-dialog .join-footer .btn-secondary');
+	});
+
 	await step('CSV upload reaches the table', async () => {
 		const csvPath = path.join(workDir, 'smoke.csv');
 		await writeFile(csvPath, SAMPLE_CSV);
@@ -300,6 +332,21 @@ async function run(cdp, page, origin, workDir, sessionNames) {
 		expectWorker(sessionNames, 'dataIngestWorker.js');
 	});
 
+	await step('collapsed sidebar hides expanded controls on every tab', async () => {
+		await click(cdp, page, '#btn-toggle-sidebar');
+		await waitFor(cdp, page, 'narrow sidebar', "document.querySelector('.panel-left').clientWidth <= 120");
+		const visible = [];
+		for (const tab of ['preview', 'charts', 'panel']) {
+			await click(cdp, page, `#tab-${tab}`);
+			await waitFor(cdp, page, tab, `document.querySelector('#tab-${tab}').getAttribute('aria-selected') === 'true'`);
+			const controls = await evaluate(cdp, page, `[...document.querySelectorAll('.sidebar-expanded-only')]
+				.filter(el => el.getClientRects().length).map(el => el.id || el.className)`);
+			visible.push(...controls.map(label => `${tab}: ${label}`));
+		}
+		await click(cdp, page, '#btn-toggle-sidebar');
+		if (visible.length) report('collapsed sidebar', visible.join(', '));
+	});
+
 	await step('a bar chart renders', async () => {
 		await click(cdp, page, '#tab-charts');
 		await click(cdp, page, '#btn-advance');
@@ -309,6 +356,45 @@ async function run(cdp, page, origin, workDir, sessionNames) {
 		// from background and legend rects.
 		await waitFor(cdp, page, 'a bar per region', `[...document.querySelectorAll('#charts-grid svg rect')]
 			.filter(rect => rect.__data__ !== undefined).length >= 3`);
+	});
+
+	await step('one-, two- and three-column screens download the same saved template', async () => {
+		await click(cdp, page, '#chart-block-bar [data-chart-action="add-panel"]');
+		await click(cdp, page, '#tab-panel');
+		await evaluate(cdp, page, `(async () => {
+			const panel = await import('./src/state/appState.js');
+			const block = panel.getPanelBlocks()[0].id;
+			const chart = panel.getPanelCharts()[0].id;
+			panel.setPanelBlockTemplate(block, 'template-3col');
+			panel.updatePanelBlockProportions(block, { a: 25, b: 35, c: 40 });
+			panel.updatePanelBlockHeight(block, 420);
+			for (const slot of ['slot-1', 'slot-2', 'slot-3']) panel.assignChartToPanelBlockSlot(block, slot, chart);
+		})()`);
+		await waitFor(cdp, page, 'three chart slots', "document.querySelectorAll('.template-3col [data-panel-chart-id]').length === 3");
+		await cdp.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: workDir });
+		let firstExport;
+		for (const [width, columns] of [[1366, 2], [600, 1], [1920, 3]]) {
+			await cdp.send('Emulation.setDeviceMetricsOverride', { width, height: 673, deviceScaleFactor: 1, mobile: false }, page);
+			await waitFor(cdp, page, `${columns}-column preview with matching reflow hint`, `(() => {
+				const grid = document.querySelector('.panel-layout.template-3col');
+				const hint = grid.parentElement.querySelector('.panel-reflow-hint');
+				return getComputedStyle(grid).gridTemplateColumns.split(' ').length === ${columns}
+					&& Boolean(hint?.getClientRects().length) === ${columns < 3};
+			})()`);
+			const geometry = await downloadPanelGeometry(cdp, page, workDir);
+			const { charts } = geometry;
+			if (charts.length !== 3 || new Set(charts.map(chart => chart.y)).size !== 1
+				|| !(charts[0].x < charts[1].x && charts[1].x < charts[2].x)
+				|| !(charts[0].width < charts[1].width && charts[1].width < charts[2].width)
+				|| charts.some(chart => Math.abs(Number(chart.viewBox?.split(' ')[2]) - chart.width) > 1)) {
+				throw new Error(`Expected three side-by-side charts drawn at export width: ${JSON.stringify(geometry)}`);
+			}
+			if (firstExport && JSON.stringify(geometry) !== JSON.stringify(firstExport)) {
+				throw new Error(`Export geometry changed at viewport width ${width}: ${JSON.stringify(geometry)}`);
+			}
+			firstExport = geometry;
+		}
+		await cdp.send('Emulation.clearDeviceMetricsOverride', {}, page);
 	});
 
 	await step('auto-save lands in the SQLite worker', async () => {

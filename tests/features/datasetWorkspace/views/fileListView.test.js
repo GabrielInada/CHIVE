@@ -35,6 +35,7 @@ function setupFileListDom() {
 			<div id="file-summary-text"></div>
 			<div id="file-list-content"></div>
 		</section>
+		<section id="empty-state"><button id="btn-empty-sample-datasets"></button></section>
 	`;
 }
 
@@ -101,6 +102,17 @@ describe('renderFileList orchestration', () => {
 		], 0, vi.fn(), vi.fn(), vi.fn(), vi.fn());
 
 		expect(document.getElementById('btn-join-files').disabled).toBe(true);
+	});
+
+	it('opens one sample picker after empty-state rerenders and hides the redundant file count', async () => {
+		const onLoad = vi.fn();
+		renderFileList([], -1, vi.fn(), vi.fn(), undefined, onLoad);
+		renderFileList([], -1, vi.fn(), vi.fn(), undefined, onLoad);
+		expect(document.querySelector('.files-filter-status').hidden).toBe(true);
+		document.getElementById('btn-empty-sample-datasets').click();
+		await Promise.resolve();
+		expect(mocks.openSampleDatasetsDialog).toHaveBeenCalledTimes(1);
+		expect(onLoad).toHaveBeenCalledWith({ id: 'iris' });
 	});
 
 	it('reuses and moves existing header/tool nodes and handles invalid active index', () => {

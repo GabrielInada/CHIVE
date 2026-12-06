@@ -156,6 +156,8 @@ export function renderNetworkGraph(container, rows, config = {}, context = {}) {
 	const buildNodeTooltipContent = (nodeData) => {
 		const content = document.createElement('div');
 		content.appendChild(createTooltipLine(labels.node, nodeData.id));
+		if (sourceNodeIds.has(nodeData.id)) content.appendChild(createTooltipLine(labels.sourceColumn, sourceColumn));
+		if (targetNodeIds.has(nodeData.id)) content.appendChild(createTooltipLine(labels.targetColumn, targetColumn));
 		return content;
 	};
 

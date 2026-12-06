@@ -283,7 +283,8 @@ into the settled layout as alpha decays.
   neighborhood rearranges; releasing unpins it.
 - **Zoom/pan**: a `d3.zoom` behavior transforms the viewport within the scale extent,
   initialized to the saved `zoomScale`; the Reset Zoom control returns it to default.
-- **Hover** an edge shows source/target/weight; hover a node shows its id.
+- Hovering an edge shows its source, target, and weight. Hovering a node shows
+  its value and the source or target columns in which it occurs.
 - **Click** a node pins the shared categorical filter-action tooltip (the bar doc's
   [section 7.6](bar.md)), offering to filter the source column, the target column, or
   both (a node id can appear in either). The pinned tooltip is anchored to the node's moving
@@ -328,10 +329,9 @@ own interaction layer on top of that.
 
 Pure SVG: a `<defs>` of per-edge `<linearGradient>`s, a `<g>` of edge `<line>`s, a `<g>` of
 node `<circle>`s (drag-enabled), optional `<text>` labels, and a legend, all under a zoomable
-viewport `<g>`. The panel exporter clones the live `<svg>` in its current rendered state; it
-does not wait for the simulation to settle and has no separate export path. A panel snapshot
-captures the data and config, so a re-rendered panel network re-runs its own simulation from
-that snapshot.
+viewport `<g>`. Panel export copies the current simulation positions when the slot
+dimensions match. At a different size it initializes the network from the captured data
+and config, draws the nodes and edges, and stops the export simulation.
 
 ---
 

@@ -132,6 +132,20 @@
   container-type: inline-size;
 }
 
+.panel-export-canvas {
+    position: fixed;
+    inset: 0 100% auto auto;
+    width: 1280px;
+    min-height: 0;
+    visibility: hidden;
+}
+
+.panel-reflow-hint {
+    display: none;
+    color: var(--muted);
+    font-size: var(--font-size-ui);
+}
+
 #tab-content-dashboard.result-panel {
   min-height: 0;
 }
@@ -677,7 +691,7 @@
     width: auto;
   }
 
-  .panel-canvas {
+  .panel-canvas:not(.panel-export-canvas) {
     min-height: 320px;
     padding: 0;
     border: 0;
@@ -695,6 +709,10 @@
 
 /* Keep roughly 300px per chart before restoring the saved multi-column layout. */
 @container panel-canvas (max-width: 1000px) {
+  .panel-reflow-hint {
+    display: block;
+  }
+
   .panel-layout,
   .panel-layout.template-2col,
   .panel-layout.template-hero2,

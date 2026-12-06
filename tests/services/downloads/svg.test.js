@@ -46,7 +46,8 @@ describe('downloads/svg', () => {
     const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
 
     const result = downloadSvgMarkup('<svg />', '  My Chart!!  ');
-    expect(result.ok).toBe(true);
+    expect(result.fileName).toBe('my-chart.svg');
+    expect(clickSpy.mock.contexts[0].download).toBe(result.fileName);
     expect(createObjectURL).toHaveBeenCalledTimes(1);
     expect(revokeObjectURL).toHaveBeenCalledWith('blob:mock');
 

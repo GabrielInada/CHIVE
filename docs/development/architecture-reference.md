@@ -572,9 +572,10 @@ preserves these captures and their legacy/per-block slot assignments.
    scheduled resize callback, stops network simulation, hides the shared
    tooltip, and runs registered canvas/WebGL disposal before clearing the
    container.
-6. SVG export clones current SVG nodes from the DOM. Canvas/WebGL slots are
-   omitted and counted; a panel with assigned charts but no exportable SVG
-   returns `no-exportable-charts`.
+6. SVG export lays out the saved templates on a 1280px-wide canvas. Each slot
+   uses its current placement snapshot. An existing SVG can be copied when the
+   render dimensions match. The exporter counts omitted canvas/WebGL slots and
+   returns `no-exportable-charts` when every assigned slot lacks an SVG.
 
 Each occupied slot can independently follow its original source. Source lookup
 never uses the active dataset, filenames, or column similarity. Legacy charts

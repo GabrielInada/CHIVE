@@ -21,6 +21,7 @@ export const FILE_IDS = {
 	fileInput: 'file-input',
 	decimalSeparator: 'upload-decimal-separator',
 	uploadZone: 'upload-zone',
+	emptySampleButton: 'btn-empty-sample-datasets',
 	fileSummary: 'file-summary-text',
 	fileListContent: 'file-list-content',
 };

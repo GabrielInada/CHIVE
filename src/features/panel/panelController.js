@@ -273,7 +273,7 @@ export function renderCanvasPanel() {
  * `export/svgExporter.js`; all user feedback happens here, the exporter
  * only returns Results.
  *
- * @returns {Result} `ok({ omittedChartCount })` on success; `{ ok: false, reason }` where reason is `'canvas-not-found'`, `'empty-canvas'`, `'no-exportable-charts'`, or `'export-error'`.
+ * @returns {Result} The download filename and omitted chart count on success, or a failure reason.
  */
 export function exportPanelLayoutSvg() {
 	return exportSvg();
@@ -303,9 +303,9 @@ export function setupPanelEventListeners() {
 			} else if (result.omittedChartCount > 0) {
 				// Success with a caveat: the file downloaded, but some chart
 				// slots had no SVG to include (canvas charts, failed renders).
-				feedbackCallback(t('chive-panel-export-omitted', result.omittedChartCount));
+				feedbackCallback(t('chive-panel-export-omitted', result.omittedChartCount, result.fileName));
 			} else {
-				feedbackCallback(t('chive-panel-export-svg'));
+				feedbackCallback(t('chive-panel-export-success', result.fileName));
 			}
 		});
 	}

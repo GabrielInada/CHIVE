@@ -500,8 +500,8 @@ Pure SVG throughout: `<circle>` points, `<path>` regression line and band (insid
 `<clipPath>` so they never spill past the plot area), `<g>` axes, and `<text>` annotations. A
 counter in [regressionLayer.js](../../../src/charts/scatter/regressionLayer.js)
 gives each regression clip-path a unique id so multiple scatter charts on one page (results
-view plus panel slots) do not collide. The panel exporter clones the live `<svg>`; there is
-no separate export path.
+view plus panel slots) do not collide. The panel exporter uses the same SVG renderer at
+the saved template's slot size.
 
 ---
 

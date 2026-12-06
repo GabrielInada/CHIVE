@@ -351,6 +351,12 @@ function createBlockElement(block, { index, totalBlocks, desktopDnd, callbacks, 
 	controlsBody.append(header.querySelector('.panel-block-actions'), templateSelect, borderControls);
 	controls.append(summary, controlsBody);
 	blockEl.appendChild(controls);
+	if (layout.cssClass === 'template-3col') {
+		const hint = document.createElement('p');
+		hint.className = 'panel-reflow-hint';
+		hint.textContent = t('chive-panel-three-column-reflow');
+		blockEl.appendChild(hint);
+	}
 	blockEl.appendChild(gridDiv);
 
 	return { blockEl, gridDiv };
