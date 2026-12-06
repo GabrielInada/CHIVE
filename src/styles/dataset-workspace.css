@@ -33,6 +33,10 @@
   line-height: 1.6;
 }
 
+#btn-empty-sample-datasets {
+    width: auto;
+}
+
 #data-state {
   display: flex;
   flex-direction: column;

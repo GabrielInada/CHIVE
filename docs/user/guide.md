@@ -14,8 +14,8 @@ developer docs.
 
 Start from either a bundled sample dataset or a local file.
 
-- Use **Load sample dataset** when you want a quick example for charts, filters,
-  joins, or panel export. Samples are bundled static files, so they load from
+- Choose **Load sample dataset** in the empty workspace or the file sidebar
+  for a quick example for charts, filters, joins, or panel export. Samples load from
   the same host as CHIVE.
 - Upload CSV-like text files (`.csv`, `.tsv`, `.dsv`, `.txt`) or JSON files
   from your machine. CSV-like files use delimiter detection for comma,
@@ -112,9 +112,10 @@ Add useful chart states to the dashboard panel when you want a composed output.
 - Arrange chart snapshots into panel blocks and slots.
 - Change panel block templates, proportions, height, and borders from the panel
   controls.
-- Export the panel as SVG when you need a static graphic. Canvas-based
-  charts (the 3D scatter) have no SVG output yet: the export completes
-  without them and tells you how many were left out.
+- **Export SVG** downloads `panel-layout.svg` using the saved block templates
+  and proportions. A three-column block exports with three charts side by side
+  even when they wrap on screen. The download message names the file and gives
+  the number of omitted charts when a slot has no SVG output, such as 3D scatter.
 
 A chart placed in a panel slot can follow its source dataset's global filter.
 Each slot has a lock button: unlocked, the chart redraws whenever that dataset's

@@ -15,6 +15,7 @@
 import { renderChartSnapshot } from './renderChartSnapshot.js';
 import { hideChartTooltip } from '../../../charts/shared/tooltip/tooltip.js';
 import { clearChartContainer } from '../../../charts/shared/containerLifecycle.js';
+import { approveFullRender, hasFullRenderApproval } from '../../../charts/shared/renderBudget.js';
 
 const SIMULATION_KEY = '__chive_network_simulation__';
 const slotState = new WeakMap();
@@ -142,16 +143,21 @@ export function mountSlot(container, snapshot, { deferUntilVisible = false } = {
 }
 
 /**
- * Materialize every chart for an explicit whole-dashboard SVG export, including
- * slots that have not been scrolled into view and offscreen slots awaiting resize.
- * This changes presentation only; captured data and saved layout stay intact.
- * @param {Element} rootEl
+ * Draw the latest snapshot at the export slot's dimensions, including deferred
+ * slots. At matching dimensions an existing SVG preserves zoom and simulation
+ * positions. The editor keeps its own chart, observers and render approvals.
  */
-export function renderAllSlots(rootEl) {
-	rootEl.querySelectorAll('.panel-chart-container').forEach(container => {
-		const entry = slotState.get(container);
-		if (entry) renderSlot(container, entry);
-	});
+export function renderSlotForExport(source, target) {
+	const entry = slotState.get(source);
+	const liveSvg = source.querySelector('svg');
+	if (liveSvg && (!entry || !hasSizeChanged(target, entry))) {
+		target.append(liveSvg.cloneNode(true));
+		return;
+	}
+	// Canvas-only charts are counted as omissions by the SVG exporter.
+	if (!entry || entry.snapshot.type === 'scatter3d') return;
+	if (hasFullRenderApproval(source, entry.snapshot.type)) approveFullRender(target, entry.snapshot.type);
+	renderChartSnapshot(target, entry.snapshot);
 }
 
 /** Replace the render input without disturbing observers or rendering offscreen charts. */

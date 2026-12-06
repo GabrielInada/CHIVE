@@ -480,9 +480,8 @@ on top of that.
 ## 11. SVG and export
 
 The renderer emits pure SVG (`<rect>` bars, `<g>` axes, `<text>` labels) with no `<canvas>`
-or embedded raster, which is what makes direct SVG export work. The panel exporter clones
-the live `<svg>` from the slot. There is no special export path for bars; the same nodes the
-screen shows are what gets serialized.
+or embedded raster, which is what makes direct SVG export work. The panel exporter uses
+the same renderer to fit bars and labels to the saved template.
 
 ---
 

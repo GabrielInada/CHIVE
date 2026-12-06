@@ -39,7 +39,26 @@ afterEach(() => {
 	for (const container of document.body.children) container.__chive_network_simulation__?.stop();
 });
 
-describe('network presentation past the render budget', () => {
+describe('network presentation', () => {
+	it('identifies a hovered node and the columns where its value occurs', () => {
+		const container = mount();
+		renderNetworkInto(container, {
+			rows: [{ From: 'A', To: 'B' }, { From: 'B', To: 'C' }],
+			config: { ...input.config, source: 'From', target: 'To' },
+		});
+
+		const nodes = container.querySelectorAll('.network-node');
+		expect(nodes).toHaveLength(3);
+		for (const node of nodes) {
+			const id = node.__data__.id;
+			node.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+			const tooltip = document.querySelector('.chart-tooltip').textContent;
+			expect(tooltip).toContain(`Node: ${id}`);
+			expect(tooltip.includes('Source column: From')).toBe(id !== 'C');
+			expect(tooltip.includes('Target column: To')).toBe(id !== 'A');
+		}
+	});
+
 	it('reads source, target, weight and group from stored config with configured styling', () => {
 		const container = mount();
 		const result = renderNetworkInto(container, {

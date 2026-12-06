@@ -139,18 +139,19 @@ describe('panelController facade branches', () => {
     exportButton.click();
     mocks.svgExporter.exportPanelLayoutSvg.mockReturnValueOnce({ ok: false, reason: 'no-exportable-charts' });
     exportButton.click();
-    mocks.svgExporter.exportPanelLayoutSvg.mockReturnValueOnce({ ok: true, omittedChartCount: 0 });
+    mocks.svgExporter.exportPanelLayoutSvg.mockReturnValueOnce({ ok: true, fileName: 'panel-layout.svg', omittedChartCount: 0 });
     exportButton.click();
-    mocks.svgExporter.exportPanelLayoutSvg.mockReturnValueOnce({ ok: true, omittedChartCount: 2 });
+    mocks.svgExporter.exportPanelLayoutSvg.mockReturnValueOnce({ ok: true, fileName: 'panel-layout.svg', omittedChartCount: 2 });
     exportButton.click();
 
     expect(feedback).toHaveBeenCalledWith('Panel canvas not found');
     expect(feedback).toHaveBeenCalledWith('Panel is empty');
     expect(feedback).toHaveBeenCalledWith('chive-panel-export-error');
     expect(feedback).toHaveBeenCalledWith('chive-panel-export-no-exportable');
-    expect(feedback).toHaveBeenCalledWith('chive-panel-export-svg');
+    expect(feedback).toHaveBeenCalledWith('chive-panel-export-success');
+    expect(mocks.i18n.t).toHaveBeenCalledWith('chive-panel-export-success', 'panel-layout.svg');
     expect(feedback).toHaveBeenCalledWith('chive-panel-export-omitted');
-    expect(mocks.i18n.t).toHaveBeenCalledWith('chive-panel-export-omitted', 2);
+    expect(mocks.i18n.t).toHaveBeenCalledWith('chive-panel-export-omitted', 2, 'panel-layout.svg');
   });
 
   it('tolerates missing controls and exposes sidebar, lookup, and export helpers', () => {

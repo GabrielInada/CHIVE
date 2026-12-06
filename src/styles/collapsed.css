@@ -18,9 +18,4 @@
   }
 }
 
-@container sidebar (max-width: 120px) {
-  .sidebar-expanded-only {
-    display: none;
-  }
-}
 }

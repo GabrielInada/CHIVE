@@ -79,7 +79,7 @@ export function renderFileListDOM({
 	if (filteredDatasets.length === 0) {
 		const empty = document.createElement('div');
 		empty.className = 'file-list-empty';
-		empty.textContent = translate('chive-files-no-match');
+		empty.textContent = translate(datasets.length ? 'chive-files-no-match' : 'chive-files-empty');
 		list.appendChild(empty);
 	}
 

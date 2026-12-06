@@ -398,8 +398,8 @@ that.
 ## 11. SVG and export
 
 Pure SVG: `<path>` wedges, `<polyline>` leaders, `<text>`/`<tspan>` labels, and a `<g>`
-legend, all under a zoomable viewport `<g>`. The panel exporter clones the live `<svg>`;
-there is no separate export path.
+legend, all under a zoomable viewport `<g>`. The panel exporter uses the same SVG renderer
+at the saved template's slot size.
 
 ---
 

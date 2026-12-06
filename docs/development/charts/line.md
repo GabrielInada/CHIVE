@@ -317,8 +317,8 @@ not a set of filterable categories).
 ## 11. SVG and export
 
 Pure SVG: one or two `<path>` elements (main line, optional dashed ghost), optional `<circle>`
-markers, and `<g>` axes with cloned gridline `<line>`s. The panel exporter clones the live
-`<svg>`; there is no separate export path.
+markers, and `<g>` axes with cloned gridline `<line>`s. The panel exporter uses the same
+SVG renderer at the saved template's slot size.
 
 ---
 

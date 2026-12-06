@@ -341,7 +341,7 @@ and they live entirely inside one render without config writes.
 Pure SVG: nested `<g class="bubble-parent">` and `<g class="bubble-node">` groups, each with
 a `<circle>` and optional `<text>` label, under a single transformable viewport `<g>` (the
 drill-down target). Leaf nodes also carry a native `<title>` for an accessible hover summary.
-The panel exporter clones the live `<svg>`; there is no separate export path.
+The panel exporter uses the same SVG renderer at the saved template's slot size.
 
 ---
 

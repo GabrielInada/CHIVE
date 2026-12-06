@@ -45,6 +45,13 @@
   display: none;
 }
 
+/* Visibility guards must take precedence over feature-level grid and flex layouts. */
+@container sidebar (max-width: 120px) {
+    .sidebar-expanded-only {
+        display: none;
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

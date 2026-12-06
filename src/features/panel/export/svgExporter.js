@@ -1,13 +1,8 @@
 /**
  * CHIVE panel SVG exporter.
  *
- * Materializes deferred charts in `#panel-layout-canvas` and composes a single
- * standalone SVG file with the block borders and every slot chart that
- * HAS a live SVG. Chart slots without one (canvas-based charts such as
- * scatter3d, or failed-render empty states) are omitted and counted in
- * the result payload so the caller can tell the user; a raster path for
- * canvas charts is a later tranche. The output is positioned in absolute
- * coordinates relative to the canvas.
+ * Composes a standalone SVG from the saved block templates, borders and slot
+ * charts. Canvas-only charts and failed renders are counted as omissions.
  *
  * Pure with respect to user feedback: returns Results only. panelController
  * owns every user-facing message.
@@ -19,15 +14,13 @@ import { downloadSvgMarkup, ensureSvgAttributes } from '../../../services/downlo
 import { normalizeHexColor } from '../layout/resizeMath.js';
 import { ok, fail } from '../../../utils/result.js';
 import { PANEL_DOM_IDS } from '../domIds.js';
-import { renderAllSlots } from '../slots/lifecycle.js';
+import { withPanelExportLayout } from './exportLayout.js';
 
 /**
- * Export the live panel canvas as a single SVG file. Clones each slot's
- * live SVG, positions clones at their on-screen coordinates relative to
- * the canvas, adds border rectangles for blocks with borders enabled,
- * and triggers a browser download via {@link downloadSvgMarkup}.
+ * Export at a fixed canvas width so the editor's responsive breakpoints and
+ * open controls do not affect the downloaded layout.
  *
- * @returns {Result} `ok({ omittedChartCount })` on success, where
+ * @returns {Result} `ok({ fileName, omittedChartCount })` on success, where
  *   `omittedChartCount` is the number of chart-bearing slots that had no
  *   SVG to include. `{ ok: false, reason }` where reason is
  *   `'canvas-not-found'`, `'empty-canvas'`, `'no-exportable-charts'`
@@ -46,107 +39,68 @@ export function exportPanelLayoutSvg() {
 	}
 
 	try {
-		// Export is explicit: include charts below the viewport as well as visible ones.
-		renderAllSlots(canvas);
-		const serializer = new XMLSerializer();
-		const docSvg = document.implementation.createDocument(
-			'http://www.w3.org/2000/svg',
-			'svg',
-			null
-		);
-		const svgRoot = docSvg.documentElement;
-
-		svgRoot.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
-		svgRoot.setAttribute('width', String(Math.round(rectCanvas.width)));
-		svgRoot.setAttribute('height', String(Math.round(rectCanvas.height)));
-		svgRoot.setAttribute(
-			'viewBox',
-			`0 0 ${Math.round(rectCanvas.width)} ${Math.round(rectCanvas.height)}`
-		);
-
-		// Add background
-		const bg = docSvg.createElementNS('http://www.w3.org/2000/svg', 'rect');
-		bg.setAttribute('x', '0');
-		bg.setAttribute('y', '0');
-		bg.setAttribute('width', '100%');
-		bg.setAttribute('height', '100%');
-		bg.setAttribute('fill', '#fbfaf6');
-		svgRoot.appendChild(bg);
-
-		const allSlots = canvas.querySelectorAll('[data-panel-slot]');
-		allSlots.forEach(slotEl => {
-			const includeSlotBorder = slotEl.dataset.panelBorderEnabled === '1';
-			if (!includeSlotBorder) return;
-			const slotBorderColor = normalizeHexColor(slotEl.dataset.panelBorderColor, '#5d645d');
-				const slotRect = slotEl.getBoundingClientRect();
-				const x = slotRect.left - rectCanvas.left;
-				const y = slotRect.top - rectCanvas.top;
-				const w = slotRect.width;
-				const h = slotRect.height;
-
-				const border = docSvg.createElementNS('http://www.w3.org/2000/svg', 'rect');
-				border.setAttribute('x', String(x));
-				border.setAttribute('y', String(y));
-				border.setAttribute('width', String(w));
-				border.setAttribute('height', String(h));
-				border.setAttribute('fill', 'none');
-				border.setAttribute('stroke', slotBorderColor);
-				border.setAttribute('stroke-width', '2');
-				border.setAttribute('rx', '8');
-				border.setAttribute('ry', '8');
-				if (slotEl.classList.contains('empty')) {
-					border.setAttribute('stroke-dasharray', '6 4');
-				}
-				svgRoot.appendChild(border);
-		});
-
-		// Add each chart in rendered slots (all blocks), clone the LIVE SVG from
-		// the DOM. Slots without one (canvas charts, failed renders) are counted
-		// as omitted rather than silently dropped.
-		const slotElements = canvas.querySelectorAll('[data-panel-slot][data-panel-chart-id]');
-		let omittedChartCount = 0;
-		let exportedChartCount = 0;
-		slotElements.forEach(slotEl => {
-			const liveSvg = slotEl.querySelector('svg');
-			if (!liveSvg) {
-				omittedChartCount += 1;
-				return;
-			}
-			exportedChartCount += 1;
-
-			const slotRect = (slotEl.querySelector('.panel-chart-container') || slotEl).getBoundingClientRect();
-			const x = slotRect.left - rectCanvas.left;
-			const y = slotRect.top - rectCanvas.top;
-			const w = slotRect.width;
-			const h = slotRect.height;
-
-			const chartSvg = liveSvg.cloneNode(true);
-			ensureSvgAttributes(chartSvg);
-
-			chartSvg.setAttribute('x', String(x));
-			chartSvg.setAttribute('y', String(y));
-			chartSvg.setAttribute('width', String(w));
-			chartSvg.setAttribute('height', String(h));
-
-			if (!chartSvg.getAttribute('preserveAspectRatio')) {
-				chartSvg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
-			}
-
-			svgRoot.appendChild(docSvg.importNode(chartSvg, true));
-		});
-
-		// Chart slots exist but none produced an SVG: an export would be an
-		// empty shell, so fail before downloading anything. An empty panel
-		// (no chart-bearing slots at all) still exports its shell as before.
-		if (slotElements.length > 0 && exportedChartCount === 0) {
-			return fail('no-exportable-charts');
-		}
-
-		const svgString = serializer.serializeToString(svgRoot);
-		const downloadResult = downloadSvgMarkup(svgString, 'panel-layout');
-		if (!downloadResult.ok) return downloadResult;
-		return ok({ omittedChartCount });
+		return withPanelExportLayout(canvas, downloadPanelCanvasSvg);
 	} catch {
 		return fail('export-error');
 	}
+}
+
+function setSvgBounds(element, rect, origin) {
+	element.setAttribute('x', String(rect.left - origin.left));
+	element.setAttribute('y', String(rect.top - origin.top));
+	element.setAttribute('width', String(rect.width));
+	element.setAttribute('height', String(rect.height));
+}
+
+/** Compose the charts and borders at their measured positions on the export canvas. */
+function downloadPanelCanvasSvg(canvas) {
+	const bounds = canvas.getBoundingClientRect();
+	const svgNamespace = 'http://www.w3.org/2000/svg';
+	const docSvg = document.implementation.createDocument(svgNamespace, 'svg', null);
+	const root = docSvg.documentElement;
+	const width = Math.round(bounds.width);
+	const height = Math.round(bounds.height);
+	root.setAttribute('width', String(width));
+	root.setAttribute('height', String(height));
+	root.setAttribute('viewBox', `0 0 ${width} ${height}`);
+
+	const background = docSvg.createElementNS(svgNamespace, 'rect');
+	background.setAttribute('width', '100%');
+	background.setAttribute('height', '100%');
+	background.setAttribute('fill', '#fbfaf6');
+	root.append(background);
+
+	for (const slot of canvas.querySelectorAll('[data-panel-slot][data-panel-border-enabled="1"]')) {
+		const border = docSvg.createElementNS(svgNamespace, 'rect');
+		setSvgBounds(border, slot.getBoundingClientRect(), bounds);
+		border.setAttribute('fill', 'none');
+		border.setAttribute('stroke', normalizeHexColor(slot.dataset.panelBorderColor));
+		border.setAttribute('stroke-width', '2');
+		border.setAttribute('rx', '8');
+		border.setAttribute('ry', '8');
+		if (slot.classList.contains('empty')) border.setAttribute('stroke-dasharray', '6 4');
+		root.append(border);
+	}
+
+	const slots = canvas.querySelectorAll('[data-panel-slot][data-panel-chart-id]');
+	let omittedChartCount = 0;
+	for (const slot of slots) {
+		const host = slot.querySelector('.panel-chart-container');
+		const svg = host?.querySelector('svg');
+		if (!svg) {
+			omittedChartCount += 1;
+			continue;
+		}
+		const chart = docSvg.importNode(svg, true);
+		ensureSvgAttributes(chart);
+		setSvgBounds(chart, host.getBoundingClientRect(), bounds);
+		if (!chart.hasAttribute('preserveAspectRatio')) chart.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+		root.append(chart);
+	}
+
+	if (slots.length > 0 && omittedChartCount === slots.length) return fail('no-exportable-charts');
+
+	const markup = new XMLSerializer().serializeToString(root);
+	const download = downloadSvgMarkup(markup, 'panel-layout');
+	return download.ok ? ok({ fileName: download.fileName, omittedChartCount }) : download;
 }
