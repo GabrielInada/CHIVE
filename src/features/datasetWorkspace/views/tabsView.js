@@ -1,6 +1,6 @@
 /**
  * Tabs view, preview / charts / dashboard switcher plus the global-filter
- * trigger button that shows on dataset-facing tabs.
+ * trigger button that shows beside them on every tab.
  *
  * Listeners are wired exactly once (module-local flag); subsequent
  * `updateTabs` calls just swap the current callbacks. This avoids
@@ -138,12 +138,13 @@ export function updateTabsUI(activeTab) {
 }
 
 /**
- * Update the global-filter trigger button: visibility (preview/charts tabs),
- * disabled state, active-class, and the label/badge text that reflect
- * the current filter rule count and filtered-row counts.
+ * Update the global-filter trigger button: disabled state, active-class,
+ * and the label/badge text that reflect the current filter rule count and
+ * filtered-row counts. The trigger shows on every tab, Panel included,
+ * because Panel placements that follow the global filter redraw when it
+ * changes.
  *
  * @param {Object} args
- * @param {'preview' | 'charts' | 'panel'} args.activeTab
  * @param {boolean} args.hasDataset
  * @param {Object} args.globalFilter
  * @param {number} args.filteredCount
@@ -151,7 +152,6 @@ export function updateTabsUI(activeTab) {
  * @returns {void}
  */
 export function updateGlobalFilterTrigger({
-	activeTab,
 	hasDataset,
 	globalFilter,
 	filteredCount,
@@ -160,13 +160,7 @@ export function updateGlobalFilterTrigger({
 	const { globalFilterTrigger, globalFilterLabel, globalFilterBadge } = getTabElements();
 	if (!globalFilterTrigger || !globalFilterLabel) return;
 
-	const showOnDatasetTab = activeTab === 'preview' || activeTab === 'charts';
-	globalFilterTrigger.hidden = !showOnDatasetTab;
-
-	if (!showOnDatasetTab) {
-		if (!globalFilterDialogOpen) globalFilterTrigger.setAttribute('aria-expanded', 'false');
-		return;
-	}
+	globalFilterTrigger.hidden = false;
 
 	const disabled = !hasDataset;
 	globalFilterTrigger.disabled = disabled;
@@ -211,6 +205,6 @@ export function updateTabs(activeTab, onDatasetConfigChange, options = {}) {
 	setupTabListeners(onDatasetConfigChange, options.onGlobalFilterOpen);
 	updateTabsUI(activeTab);
 	if (options.triggerState) {
-		updateGlobalFilterTrigger({ activeTab, ...options.triggerState });
+		updateGlobalFilterTrigger(options.triggerState);
 	}
 }

@@ -116,8 +116,13 @@ Add useful chart states to the dashboard panel when you want a composed output.
   charts (the 3D scatter) have no SVG output yet: the export completes
   without them and tells you how many were left out.
 
-Panel snapshots are intentionally independent of later dataset edits. Re-add a
-chart when you want the panel to reflect updated data, filters, or settings.
+A chart placed in a panel slot can follow its source dataset's global filter.
+Each slot has a lock button: unlocked, the chart redraws whenever that dataset's
+global filter changes; locked, it keeps its current rows. The **Global filter**
+button stays in the tab bar on the panel tab too, and edits the active
+dataset's filter, so you can adjust it and watch the unlocked charts from that
+dataset update. Chart settings never reach a saved chart: re-add it when you
+want the panel to reflect them.
 
 ## Save, Import, And Export Projects
 

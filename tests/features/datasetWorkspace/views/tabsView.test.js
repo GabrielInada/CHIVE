@@ -139,7 +139,7 @@ describe('tabsView', () => {
 		}).not.toThrow();
 	});
 
-	it('shows global filter trigger on preview and hides it on panel', async () => {
+	it('shows an enabled global filter trigger on preview and on panel', async () => {
 		const { updateTabs } = await import('../../../../src/features/datasetWorkspace/views/tabsView.js');
 
 		updateTabs('preview', vi.fn(), {
@@ -150,10 +150,19 @@ describe('tabsView', () => {
 		expect(trigger.hidden).toBe(false);
 
 		updateTabs('panel', vi.fn(), {
-			triggerState: { hasDataset: true, globalFilter: { column: null }, filteredCount: 0, totalCount: 0 },
+			triggerState: {
+				hasDataset: true,
+				globalFilter: { rules: [{ column: 'region', include: ['v:A'] }] },
+				filteredCount: 3,
+				totalCount: 9,
+			},
 		});
 
-		expect(trigger.hidden).toBe(true);
+		// Panel placements that follow the global filter redraw when it changes,
+		// so the trigger stays usable and current on the panel tab.
+		expect(trigger.hidden).toBe(false);
+		expect(trigger.disabled).toBe(false);
+		expect(document.getElementById('global-filter-trigger-label').textContent).toBe('Filter on • 1 rules · 3/9');
 	});
 
 	it('shows disabled trigger on charts tab with no dataset', async () => {
