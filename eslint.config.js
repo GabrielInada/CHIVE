@@ -432,28 +432,26 @@ export default [
 		},
 	},
 
-	// (B3) Per-chart package leaf files (src/charts/<name>/): data, options,
-	// color, scales, math, axis helpers, encoding, palettes, and regression
-	// stay pure D3 math, interaction modules stay pure input/tooltip
-	// mechanics, and renderers draw from explicit inputs only.
+	// (B3) Per-chart package leaf files (src/charts/<name>/): every package file
+	// is a leaf unless it is listed in `ignores`. Data prep, options, scales,
+	// math, interaction mechanics, and renderers draw from explicit inputs only.
 	// None of them may reach app/, state/, features/, components/, ui/, or
 	// services/ (package-local and charts/shared modules, config, domain, utils,
 	// and vendor modules only). Localized strings arrive through context.labels; state
 	// never enters a renderer.
+	// The glob is inverted on purpose: an enumerated filename list let any new
+	// file or subdirectory escape every chart boundary. Only the integration
+	// files below get looser rules, from their own blocks: presentation.js (B4)
+	// and controls/ (B4a). shared/ (B3a) and registries/ (B3c) are not packages.
+	// Keep `ignores` explicit so this block does not depend on those later
+	// blocks replacing it.
 	{
-		files: [
-			'src/charts/*/data.js',
-			'src/charts/*/options.js',
-			'src/charts/*/color.js',
-			'src/charts/*/scales.js',
-			'src/charts/*/math.js',
-			'src/charts/*/axisHelpers.js',
-			'src/charts/*/encoding.js',
-			'src/charts/*/palettes.js',
-			'src/charts/*/regression.js',
-			'src/charts/*/regressionLayer.js',
-			'src/charts/*/interaction.js',
-			'src/charts/*/renderers/**/*.js',
+		files: ['src/charts/*/**/*.js'],
+		ignores: [
+			'src/charts/shared/**',
+			'src/charts/registries/**',
+			'src/charts/*/presentation.js',
+			'src/charts/*/controls/**',
 		],
 		rules: {
 			'no-restricted-imports': ['error', {
@@ -485,12 +483,14 @@ export default [
 		},
 	},
 
-	// (B3b) The chart catalog is presentation metadata, not an integration
-	// registry. Keep it and its static preview markup independent of feature
-	// modules, workspace components, and services so importing chart metadata
-	// cannot pull state or side-effecting code into a consumer.
+	// (B3b) Top-level src/charts/*.js files are presentation metadata (the
+	// catalog, its static preview markup, the workspace DOM ID contract), not an
+	// integration registry. Keep them independent of feature modules, workspace
+	// components, and services so importing chart metadata cannot pull state or
+	// side-effecting code into a consumer. The glob covers every top-level file
+	// so a new one cannot escape, as workspaceDomIds.js did under a filename list.
 	{
-		files: ['src/charts/catalog.js', 'src/charts/previews.js'],
+		files: ['src/charts/*.js'],
 		rules: {
 			'no-restricted-imports': ['error', {
 				paths: BARE_IMPORT_BANS,
