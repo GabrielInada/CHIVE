@@ -75,6 +75,10 @@ const CALLBACK_ELEMENT_PARAM = new Map([
 	['some', 0], ['every', 0], ['reduce', 1], ['reduceRight', 1],
 ]);
 
+// Called without an initial value, these pass an element as the first
+// accumulator, so their parameter 0 is live as well.
+const REDUCE_METHODS = new Set(['reduce', 'reduceRight']);
+
 // Assignment operators that can store the right-hand value in the left
 // target. Arithmetic forms such as += produce a new value instead.
 const BINDING_OPERATORS = new Set(['=', '||=', '??=', '&&=']);
@@ -193,7 +197,9 @@ export default {
 							return;
 						}
 						if (CALLBACK_ELEMENT_PARAM.has(method) && isFunction(parent.arguments[0])) {
-							bindPattern(parent.arguments[0].params[CALLBACK_ELEMENT_PARAM.get(method)]);
+							const params = parent.arguments[0].params;
+							bindPattern(params[CALLBACK_ELEMENT_PARAM.get(method)]);
+							if (REDUCE_METHODS.has(method) && parent.arguments.length === 1) bindPattern(params[0]);
 						}
 						if (!ELEMENT_METHODS.has(method)) return;
 						node = parent;

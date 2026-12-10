@@ -97,6 +97,9 @@ ruleTester.run('no-facade-getter-mutation', rule, {
 		// \`live && x\` yields x, not the live value.
 		`${FROM_APPSTATE}\nconst el = getActiveDataset() && document.createElement('div');\nel.dataset.x = '1';`,
 
+		// With an initial value the accumulator starts as that value, not an element.
+		`${FROM_APPSTATE}\ngetAllDatasets().reduce((acc, ds) => { acc.count = ds.rows.length; return acc; }, {});`,
+
 		// A local function shadowing the imported getter is not the facade.
 		`${FROM_APPSTATE}\nfunction run(getActiveDataset) {\n\tgetActiveDataset().name = 'x';\n}`,
 
@@ -254,6 +257,11 @@ ruleTester.run('no-facade-getter-mutation', rule, {
 			code: `${FROM_APPSTATE}\ngetAllDatasets().reduce((sum, ds) => { ds.seen = true; return sum; }, 0);`,
 			errors: [{ messageId: 'facadeMutation' }],
 		},
+		// Without an initial value the accumulator starts as an element.
+		...['reduce', 'reduceRight'].map(method => ({
+			code: `${FROM_APPSTATE}\ngetAllDatasets().${method}((first, ds) => { first.name = ds.name; return first; });`,
+			errors: [{ messageId: 'facadeMutation' }],
+		})),
 		{
 			code: `${FROM_APPSTATE}\nconst blocks = getPanelBlocks();\nblocks.map(function (block) { block.height = 1; });`,
 			errors: [{ messageId: 'facadeMutation' }],
