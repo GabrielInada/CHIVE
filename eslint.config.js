@@ -204,11 +204,12 @@ export default [
 				patterns: [NON_RELATIVE_SPECIFIER_BAN],
 			}],
 			'no-restricted-syntax': ['error', ...VITE_ONLY_SYNTAX_SELECTORS],
-			// General JS hygiene as non-blocking warnings (CI runs `npm run lint`
-			// with no --max-warnings, so these don't gate merges). See
-			// CONTRIBUTING.md §ESLint guards. `curly` uses 'multi-line' to match
-			// the codebase's brace-free single-line style (the default 'all'
-			// would flag ~500 existing statements).
+			// General JS hygiene as warnings. They still gate merges, because
+			// `npm run lint` passes --max-warnings 0; `warn` only keeps them
+			// visually apart from the architecture errors in editors. See
+			// docs/development/contributor-reference.md §ESLint guards. `curly`
+			// uses 'multi-line' to match the codebase's brace-free single-line
+			// style (the default 'all' would flag ~500 existing statements).
 			'no-unused-vars': ['warn', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
 			'prefer-const': 'warn',
 			'no-var': 'warn',

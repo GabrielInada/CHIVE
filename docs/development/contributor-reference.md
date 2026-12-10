@@ -187,9 +187,10 @@ these rule classes in [`eslint.config.js`](../../eslint.config.js):
   domain, config, utils, shared types, or vendored modules. Presentation,
   feature, chart, service, and legacy panel-subsystem imports are lint errors.
 - **General hygiene, as warnings.** `no-unused-vars`, `prefer-const`, `no-var`,
-  `eqeqeq`, and `curly` run as warnings, not errors. Architecture, deployment,
-  and correctness rules are errors; general style is surfaced without gating
-  merges.
+  `eqeqeq`, and `curly` run as warnings, not errors, so editors keep them
+  visually apart from the architecture, deployment, and correctness errors.
+  They still gate merges: `npm run lint` runs with `--max-warnings 0`, which
+  also fails on an `eslint-disable` comment that no longer suppresses anything.
 - **`no-undef` is an error.** Browser and Web Worker globals are listed by
   hand in `eslint.config.js`, limited to the names `src/` uses, so an
   undeclared `name` or `event` is not read silently from `window`, and the
