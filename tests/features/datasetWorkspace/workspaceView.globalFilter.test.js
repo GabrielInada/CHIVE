@@ -111,8 +111,9 @@ describe('renderDatasetWorkspace global filter behavior', () => {
 		const filtered = [{ region: 'A', value: 1 }];
 		expect(shown.rows).toEqual(filtered);
 		expect(mocks.renderTablePreview).toHaveBeenCalledWith(shown.rows, COLUMNS, 10);
-		expect(mocks.renderNumericStats).toHaveBeenCalledWith(shown.rows, COLUMNS);
-		expect(mocks.renderCategoricalStats).toHaveBeenCalledWith(shown.rows, COLUMNS);
+		// Identity, not equality: the stats cache recognizes full rows by reference.
+		expect(mocks.renderNumericStats.mock.calls[0][0]).toBe(shown);
+		expect(mocks.renderCategoricalStats.mock.calls[0][0]).toBe(shown);
 		const strip = mocks.renderGlobalFilterStrip.mock.calls[0][1];
 		expect(strip.dataset).toBe(shown.dataset);
 		expect(strip.filteredCount).toBe(1);

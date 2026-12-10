@@ -37,7 +37,8 @@ function resolveRowLimit(previewRows) {
  * @param {ShownDataset} shown
  * @param {number} rowLimit
  */
-function renderRowPreview({ dataset, rows: filteredRows, visibleColumns }, rowLimit) {
+function renderRowPreview(shown, rowLimit) {
+  const { dataset, rows: filteredRows, visibleColumns } = shown;
   document.getElementById(BADGE_IDS.rows).textContent = t(
     'chive-badge-preview',
     filteredRows.length.toLocaleString(getLocale()),
@@ -46,8 +47,8 @@ function renderRowPreview({ dataset, rows: filteredRows, visibleColumns }, rowLi
     dataset.columns.length
   );
   renderTablePreview(filteredRows, visibleColumns, rowLimit);
-  renderNumericStats(filteredRows, visibleColumns);
-  renderCategoricalStats(filteredRows, visibleColumns);
+  renderNumericStats(shown);
+  renderCategoricalStats(shown);
 }
 
 /**

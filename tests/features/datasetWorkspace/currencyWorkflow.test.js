@@ -47,7 +47,7 @@ describe('currency workflow', () => {
 	it('shows cents and currency in table/statistics while keeping counts plain across languages', () => {
 		const dataset = load();
 		renderTablePreview(dataset.rows, dataset.columns, 10);
-		renderNumericStats(dataset.rows, dataset.columns);
+		renderNumericStats({ dataset, rows: dataset.rows, visibleColumns: dataset.columns });
 		expect(document.querySelector('tbody').textContent).toContain(money(1234.56));
 		expect(document.querySelector('tfoot').textContent).toContain('Currency (BRL)');
 		expect(document.querySelector('.stat-col').textContent).toContain(money(627.28));
