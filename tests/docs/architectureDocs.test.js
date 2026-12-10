@@ -20,9 +20,9 @@ import {
 } from '../../src/services/persistence/sqlite/core.js';
 import { LOCALE_STORAGE_KEY } from '../../src/config/locale.js';
 import { SETTINGS_STORAGE_KEY } from '../../src/config/settings.js';
+import { TRACKED_GETTERS } from '../../eslint-rules/no-facade-getter-mutation.js';
 import {
 	collectStateBusSites,
-	eslintMutableGetterLists,
 	extractJsonContract,
 	extractMarkdownTable,
 	localMarkdownLinkProblems,
@@ -94,11 +94,9 @@ describe('architecture documentation drift guards', () => {
 		expect(documentedSubscribers).toEqual(subscribers);
 	});
 
-	it('keeps the documented getter guard list aligned with both ESLint guards', () => {
+	it('keeps the documented getter guard list aligned with the ESLint guard', () => {
 		const documented = extractJsonContract(reference, 'architecture-mutable-getters').sort();
-		const { inline, tracked } = eslintMutableGetterLists();
-		expect(documented).toEqual(inline);
-		expect(documented).toEqual(tracked);
+		expect(documented).toEqual([...TRACKED_GETTERS].sort());
 	});
 
 	it('keeps supported panel chart order aligned with the panel registry', () => {

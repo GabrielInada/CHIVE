@@ -169,8 +169,8 @@ The lint guards treat these object/array-returning calls as read-only targets:
 
 The list intentionally includes clone-returning `getState`: mutating that clone
 does not damage state, but it is still not a legal state-write path. Keep this
-block aligned with `FACADE_MUTABLE_GETTERS` in `eslint.config.js` and
-`TRACKED_GETTERS` in `eslint-rules/no-facade-getter-mutation.js`. Add a new
+block aligned with `TRACKED_GETTERS` in
+`eslint-rules/no-facade-getter-mutation.js`, the guard's only list. Add a new
 renderer-safe read separately to `APP_STATE_READS`; persistence/debug-only reads
 such as `getPersistenceStateView` do not belong there.
 

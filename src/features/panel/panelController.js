@@ -21,7 +21,6 @@ import {
 	getActiveDataset,
 	addChartSnapshot,
 	removeChartSnapshot,
-	getChartSnapshot,
 	setPanelBlockTemplate,
 	addPanelBlock,
 	removePanelBlock,
@@ -227,16 +226,6 @@ export function addChartToPanel(title, metadata = null) {
  */
 export function removeChartFromPanel(chartId) {
 	removeChartSnapshot(chartId);
-}
-
-/**
- * Look up a chart snapshot by id.
- *
- * @param {number | string} chartId
- * @returns {ChartSnapshot | null} Live reference, or `null` when not found.
- */
-export function getChartById(chartId) {
-	return getChartSnapshot(chartId);
 }
 
 /**
