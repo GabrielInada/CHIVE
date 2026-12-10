@@ -24,7 +24,6 @@ const mocks = vi.hoisted(() => ({
     },
     addChartSnapshot: vi.fn(),
     removeChartSnapshot: vi.fn(),
-    getChartSnapshot: vi.fn(),
     getActiveDataset: vi.fn(),
     addPanelBlock: vi.fn(),
     removePanelBlock: vi.fn(),
@@ -75,7 +74,6 @@ describe('panelController facade branches', () => {
     });
     mocks.appState.addPanelBlock.mockReturnValue('block-2');
     mocks.appState.onStateChange.mockReturnValue(vi.fn());
-    mocks.appState.getChartSnapshot.mockReturnValue({ id: 'chart-1' });
     mocks.svgExporter.exportPanelLayoutSvg.mockReturnValue({ ok: true });
 
     panelController = await import('../../../src/features/panel/panelController.js');
@@ -154,7 +152,7 @@ describe('panelController facade branches', () => {
     expect(mocks.i18n.t).toHaveBeenCalledWith('chive-panel-export-omitted', 2, 'panel-layout.svg');
   });
 
-  it('tolerates missing controls and exposes sidebar, lookup, and export helpers', () => {
+  it('tolerates missing controls and exposes sidebar and export helpers', () => {
     const feedback = vi.fn();
     panelController.initPanelController(feedback);
 
@@ -164,8 +162,6 @@ describe('panelController facade branches', () => {
     const removeChart = mocks.panelView.renderSidebarPanel.mock.calls.at(-1)[0];
     removeChart('chart-1');
     expect(mocks.appState.removeChartSnapshot).toHaveBeenCalledWith('chart-1');
-
-    expect(panelController.getChartById('chart-1')).toEqual({ id: 'chart-1' });
 
     expect(panelController.exportPanelLayoutSvg()).toEqual({ ok: true });
     expect(mocks.svgExporter.exportPanelLayoutSvg).toHaveBeenCalled();

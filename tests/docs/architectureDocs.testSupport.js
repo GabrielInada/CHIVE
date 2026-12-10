@@ -256,30 +256,6 @@ function collectVariableValue(relativePath, variableName, readValue) {
 	return value;
 }
 
-export function eslintMutableGetterLists() {
-	const inlinePattern = collectVariableValue(
-		'eslint.config.js',
-		'FACADE_MUTABLE_GETTERS',
-		node => node?.type === 'Literal' ? node.value : undefined,
-	);
-	const inline = inlinePattern.slice(1, -1).split('|').sort();
-
-	const tracked = collectVariableValue(
-		'eslint-rules/no-facade-getter-mutation.js',
-		'TRACKED_GETTERS',
-		node => {
-			const elements = node?.type === 'NewExpression'
-				&& node.callee.type === 'Identifier'
-				&& node.callee.name === 'Set'
-				&& node.arguments[0]?.type === 'ArrayExpression'
-				? node.arguments[0].elements
-				: null;
-			return elements?.map(element => element.value).sort();
-		},
-	);
-	return { inline, tracked };
-}
-
 export function readStringConstant(relativePath, variableName) {
 	return collectVariableValue(
 		relativePath,

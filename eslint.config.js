@@ -27,57 +27,6 @@ const APP_STATE_READS = [
 	'sanitizeChartName',
 ];
 
-// Object- and array-returning read facades whose results must be treated
-// read-only (getState returns a clone, but its result is still not a legal
-// write target). The inline mutation guard below blocks `getXxx().a.b = c`
-// assignments AND inline mutating-method calls (`getXxx().a.push(...)`)
-// across all of src/. The aliased form (`const d = getXxx(); d.a = b`) is
-// caught separately by the local `chive/no-facade-getter-mutation` rule. If a
-// new object- or array-returning read facade is added to appState.js, add it
-// here too (and to the local rule's getter list).
-const FACADE_MUTABLE_GETTERS = '(getActiveDataset|getAllDatasets|getPanelCharts|getChartSnapshot|getPanelPlacement|getPanelBlocks|getState|getPersistenceStateView)';
-
-// Array methods that mutate the receiver in place. Kept in sync with
-// MUTATING_METHODS in eslint-rules/no-facade-getter-mutation.js.
-const FACADE_MUTATING_METHODS = '(push|pop|shift|unshift|splice|sort|reverse|fill|copyWithin)';
-
-const FACADE_MUTATION_MESSAGE =
-	'Mutating a facade getter return is forbidden, these are read-only views. ' +
-	'Use the corresponding facade write method (updateActiveDatasetConfig, ' +
-	'addChartSnapshot, …). See CONTRIBUTING.md §Architecture invariants.';
-
-// Inline facade-mutation selectors: catch `getXxx().a = b` (assignment) and
-// `getXxx().a.push(...)` (mutating method call) at depths 1 to 3. A direct
-// `getXxx().push(...)` is depth 1 (the getter call is the method's `.object`).
-// Mutating methods chained off a copy (`getXxx().slice().sort()`) are not
-// matched because the method's `.object` is the `slice()` call, not the getter.
-const FACADE_MUTATION_SELECTORS = [
-	{
-		selector: `AssignmentExpression[left.object.callee.name=/^${FACADE_MUTABLE_GETTERS}$/]`,
-		message: FACADE_MUTATION_MESSAGE,
-	},
-	{
-		selector: `AssignmentExpression[left.object.object.callee.name=/^${FACADE_MUTABLE_GETTERS}$/]`,
-		message: FACADE_MUTATION_MESSAGE,
-	},
-	{
-		selector: `AssignmentExpression[left.object.object.object.callee.name=/^${FACADE_MUTABLE_GETTERS}$/]`,
-		message: FACADE_MUTATION_MESSAGE,
-	},
-	{
-		selector: `CallExpression[callee.property.name=/^${FACADE_MUTATING_METHODS}$/][callee.object.callee.name=/^${FACADE_MUTABLE_GETTERS}$/]`,
-		message: FACADE_MUTATION_MESSAGE,
-	},
-	{
-		selector: `CallExpression[callee.property.name=/^${FACADE_MUTATING_METHODS}$/][callee.object.object.callee.name=/^${FACADE_MUTABLE_GETTERS}$/]`,
-		message: FACADE_MUTATION_MESSAGE,
-	},
-	{
-		selector: `CallExpression[callee.property.name=/^${FACADE_MUTATING_METHODS}$/][callee.object.object.object.callee.name=/^${FACADE_MUTABLE_GETTERS}$/]`,
-		message: FACADE_MUTATION_MESSAGE,
-	},
-];
-
 // Raw-static deployment guards. CHIVE can be served raw from src/ with no build
 // step, so bundler-only / Vite-only import forms must be hard errors, they
 // pass dev/test/Vite but break when src/ is served directly.
@@ -254,10 +203,7 @@ export default [
 				paths: BARE_IMPORT_BANS,
 				patterns: [NON_RELATIVE_SPECIFIER_BAN],
 			}],
-			'no-restricted-syntax': ['error',
-				...FACADE_MUTATION_SELECTORS,
-				...VITE_ONLY_SYNTAX_SELECTORS,
-			],
+			'no-restricted-syntax': ['error', ...VITE_ONLY_SYNTAX_SELECTORS],
 			// General JS hygiene as non-blocking warnings (CI runs `npm run lint`
 			// with no --max-warnings, so these don't gate merges). See
 			// CONTRIBUTING.md §ESLint guards. `curly` uses 'multi-line' to match
@@ -747,12 +693,13 @@ export default [
 		},
 	},
 
-	// (E) Aliased facade-getter mutation guard. Catches
-	// `const d = getActiveDataset(); d.x = y`, the blind spot the inline
-	// no-restricted-syntax selectors above can't reach. Scope-aware + import-
-	// gated (see the rule banner; its FACADE_SOURCE_RE is path-shaped and must
-	// track this scope). Facade internals under state/ legitimately use the
-	// aliased-write pattern, so they are exempt.
+	// (E) Facade-getter mutation guard. Reports writes to a value returned by
+	// an appState.js getter, inline (`getActiveDataset().x = y`) or through a
+	// variable (`const d = getActiveDataset(); d.x = y`), and owns the only
+	// copy of the getter and mutating-method lists. Scope-aware + import-gated
+	// (see the rule banner; its FACADE_SOURCE_RE is path-shaped and must track
+	// this scope). Facade internals under state/ legitimately write the live
+	// objects they own, so they are exempt.
 	{
 		files: ['src/**/*.js'],
 		ignores: ['src/state/**'],
