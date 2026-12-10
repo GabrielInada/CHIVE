@@ -222,6 +222,12 @@ ruleTester.run('no-facade-getter-mutation', rule, {
 			code: `${FROM_APPSTATE}\nconst d = getActiveDataset() || {};\nd.name = 'x';`,
 			errors: [{ messageId: 'facadeMutation' }],
 		},
+		// Logical assignment can store the live value: `d &&= live` does when d
+		// is truthy, and `||=` and `??=` do when d is falsy or nullish.
+		...['||=', '??=', '&&='].map(operator => ({
+			code: `${FROM_APPSTATE}\nlet d = {};\nd ${operator} getActiveDataset();\nd.name = 'x';`,
+			errors: [{ messageId: 'facadeMutation' }],
+		})),
 
 		// Elements: index, element methods, for...of, callback parameters.
 		{

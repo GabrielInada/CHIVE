@@ -75,7 +75,9 @@ const CALLBACK_ELEMENT_PARAM = new Map([
 	['some', 0], ['every', 0], ['reduce', 1], ['reduceRight', 1],
 ]);
 
-const BINDING_OPERATORS = new Set(['=', '||=', '??=']);
+// Assignment operators that can store the right-hand value in the left
+// target. Arithmetic forms such as += produce a new value instead.
+const BINDING_OPERATORS = new Set(['=', '||=', '??=', '&&=']);
 
 function isObjectAssign(callee) {
 	return (
