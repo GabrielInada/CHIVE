@@ -186,13 +186,21 @@ function addSite(map, eventName, site) {
 	map.get(eventName).add(site);
 }
 
+const STATE_BUS_CALLEE_RE = /\b(?:emitStateChange|onStateChange)\b/;
+
 export function collectStateBusSites() {
 	const emitters = new Map();
 	const subscribers = new Map();
+	const linter = new Linter();
 	for (const absolutePath of javascriptFiles(path.join(repoRoot, 'src'))) {
+		const source = readFileSync(absolutePath, 'utf8');
+		// The visitor below only matches a callee spelled emitStateChange or
+		// onStateChange, so a file without either name cannot add a site.
+		// Parsing every file in src/ pushed the docs test past its 5 s timeout
+		// during a loaded full run.
+		if (!STATE_BUS_CALLEE_RE.test(source)) continue;
 		const relativePath = toPosix(path.relative(repoRoot, absolutePath));
-		const linter = new Linter();
-		const messages = linter.verify(readFileSync(absolutePath, 'utf8'), {
+		const messages = linter.verify(source, {
 			languageOptions: { ecmaVersion: 'latest', sourceType: 'module' },
 			plugins: {
 				docs: {
@@ -254,30 +262,6 @@ function collectVariableValue(relativePath, variableName, readValue) {
 	if (fatal) throw new Error(`Failed to parse ${relativePath}: ${fatal.message}`);
 	if (value === undefined) throw new Error(`Missing ${variableName} in ${relativePath}`);
 	return value;
-}
-
-export function eslintMutableGetterLists() {
-	const inlinePattern = collectVariableValue(
-		'eslint.config.js',
-		'FACADE_MUTABLE_GETTERS',
-		node => node?.type === 'Literal' ? node.value : undefined,
-	);
-	const inline = inlinePattern.slice(1, -1).split('|').sort();
-
-	const tracked = collectVariableValue(
-		'eslint-rules/no-facade-getter-mutation.js',
-		'TRACKED_GETTERS',
-		node => {
-			const elements = node?.type === 'NewExpression'
-				&& node.callee.type === 'Identifier'
-				&& node.callee.name === 'Set'
-				&& node.arguments[0]?.type === 'ArrayExpression'
-				? node.arguments[0].elements
-				: null;
-			return elements?.map(element => element.value).sort();
-		},
-	);
-	return { inline, tracked };
 }
 
 export function readStringConstant(relativePath, variableName) {

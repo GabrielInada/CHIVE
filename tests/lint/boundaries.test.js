@@ -106,6 +106,12 @@ const FORBIDDEN_IMPORTS = [
 	],
 	['src/state/panel/probe.js', "import '../../ui/feedback.js';", 'panel state internals ban ui/'],
 	['src/charts/pie/data.js', "import '../../ui/feedback.js';", 'chart leaves ban ui/'],
+	// B3 and B3b match by inverted glob, not by filename. These unlisted paths
+	// fail if either block goes back to an enumerated list.
+	['src/charts/bar/unlistedLeaf.js', "import '../../state/appState.js';", 'an unlisted chart package file is a leaf'],
+	['src/charts/bar/unlistedDir/probe.js', "import '../../../state/appState.js';", 'an unlisted chart package subdirectory is a leaf'],
+	['src/charts/unlistedMetadata.js', "import '../state/appState.js';", 'an unlisted top-level chart file is metadata'],
+	['src/charts/workspaceDomIds.js', "import '../features/panel/panelController.js';", 'the workspace DOM ID contract is metadata'],
 	['src/charts/shared/probe.js', "import '../../ui/feedback.js';", 'charts/shared bans ui/'],
 	['src/charts/catalog.js', "import '../ui/feedback.js';", 'catalog/previews ban ui/'],
 	['src/charts/registries/controls.js', "import '../../ui/feedback.js';", 'controls registry bans ui/'],
@@ -140,6 +146,7 @@ const ALLOWED_IMPORTS = [
 	['src/domain/charts/chartConfig.js', "import '../../config/charts/defaults.js';", 'domain may use config defaults'],
 	['src/state/dataStateFacade.js', "import '../config/charts/definitions.js';", 'state may use chart definitions'],
 	['src/charts/pie/data.js', "import '../../domain/filters/filterRule.js';", 'chart leaves may use domain filter rules'],
+	['src/charts/bar/unlistedLeaf.js', "import '../shared/containerLifecycle.js';", 'an unlisted chart package file may use charts/shared'],
 	['src/charts/bar/presentation.js', "import '../../services/i18nService.js';", 'presentation flows may use i18n'],
 	['src/charts/bubble/controls/customControls.js', "import '../../../domain/datasets/columns.js';", 'chart controls may use domain dataset rules'],
 	['src/features/panel/slots/lifecycle.js', "import '../../../charts/shared/containerLifecycle.js';", 'features may use shared chart infrastructure'],

@@ -34,7 +34,7 @@ CHIVE adopts features that are [Baseline Widely available](docs/development/brow
 3. Install an active Node.js LTS release that satisfies the engine requirements of the locked dependencies, then install the NPM dependencies with `npm install`. If install or local tooling reports an unsupported Node.js version, switch to a newer active LTS release before continuing.
 4. Create a branch from `develop` using the pattern `feat/<short-name>` (see [Branching workflow](#branching-workflow) below).
 5. Make your changes in `src/`, then add or update tests in `tests/` mirroring the directory structure.
-6. Run the focused checks while iterating: `npm run lint`, `npm run lint:css`, and `npm test`. Fix errors; general hygiene warnings should be reviewed, but they do not fail CI.
+6. Run the focused checks while iterating: `npm run lint`, `npm run lint:css`, and `npm test`. Fix errors and warnings alike: `npm run lint` fails on any warning, so general hygiene warnings fail CI too.
 7. Before opening the PR, run `npm run check`. It executes the complete local CI contract in one command: JavaScript lint, CSS lint, tests with coverage thresholds, and the production build.
 8. Run `npm run dev` and smoke-check the affected feature in a browser at <http://localhost:5173>.
 9. If your change touches imports, workers, assets, deployment, or runtime dependency loading, run a production-style static smoke test from the project root: `python -m http.server 8080`, then open <http://localhost:8080/>. This catches the raw-static deployment issues described in [ESLint guards](docs/development/contributor-reference.md#eslint-guards).

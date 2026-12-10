@@ -94,23 +94,27 @@ import only from `src/app/` (and not from each other). Put initialization order 
 `app/renderCoordinator.js`, and debug-surface construction in
 `app/debugApi.js`; do not wire features or services back into the entrypoint.
 
-**Mutation of facade getter returns is blocked across all of `src/`.** A
-`no-restricted-syntax` rule in `eslint.config.js` catches inline assignments and
-in-place mutating method calls against the mutable-ref getters:
-`getActiveDataset`, `getAllDatasets`, `getPanelCharts`, `getChartSnapshot`,
+**Mutation of facade getter returns is blocked outside `src/state/`.** The
+local `chive/no-facade-getter-mutation` rule
+([`eslint-rules/no-facade-getter-mutation.js`](../../eslint-rules/no-facade-getter-mutation.js))
+covers the mutable-ref getters in its `TRACKED_GETTERS` list: `getActiveDataset`,
+`getAllDatasets`, `getPanelCharts`, `getChartSnapshot`, `getPanelPlacement`,
 `getPanelBlocks`, `getState`, and `getPersistenceStateView`.
 `getPersistenceStateView` is the save path's read-only live-reference view; treat
-it exactly like the other live getters. The aliased form
-(`const ds = getActiveDataset(); ds.X = y`) is caught by the local
-`chive/no-facade-getter-mutation` rule
-([`eslint-rules/no-facade-getter-mutation.js`](../../eslint-rules/no-facade-getter-mutation.js)).
-It is scope-aware and import-gated, and it exempts the facade internals under
-`src/state/` that legitimately use the aliased-write pattern. One gap
-remains by design: sub-property aliasing
-(`const c = getActiveDataset().chartConfig; c.X = y`) is caught by neither rule.
-Do not write it; route writes through a facade method. When a new mutable-ref
-getter is added to `appState.js`, update both `FACADE_MUTABLE_GETTERS` in
-`eslint.config.js` and `TRACKED_GETTERS` in the local rule.
+it exactly like the other live getters. The rule follows a getter result within
+one module, inline (`getActiveDataset().X = y`), through variables and
+destructuring (`const { rows } = getActiveDataset(); rows.push(x)`), through
+further property hops, and into array elements (`[i]`, `.find()`, `for...of`,
+and `forEach`-style callbacks). It reports assignment, update, `delete`,
+in-place array methods, and `Object.assign`. It is scope-aware and
+import-gated, and it exempts the facade internals under `src/state/` that
+legitimately write the objects they own. It does not follow a live value into a
+call argument, a return value, an object literal, or the elements of a shallow
+copy. Those hand-offs are normal, so treat any value received from them as
+read-only too and route writes through a facade method. When a getter is added
+to `appState.js`, put it in `TRACKED_GETTERS` if it returns an object or array,
+or in `PRIMITIVE_GETTERS` in the rule's test if it returns a primitive; that
+test fails until the getter is classified.
 
 **State-bus routing is a reviewed contract with drift coverage.** Callers of
 `emitStateChange` and `onStateChange` use `STATE_EVENTS.*`; the registry itself
@@ -183,12 +187,25 @@ these rule classes in [`eslint.config.js`](../../eslint.config.js):
   domain, config, utils, shared types, or vendored modules. Presentation,
   feature, chart, service, and legacy panel-subsystem imports are lint errors.
 - **General hygiene, as warnings.** `no-unused-vars`, `prefer-const`, `no-var`,
-  `eqeqeq`, and `curly` run as warnings, not errors. Architecture, deployment,
-  and correctness rules are errors; general style is surfaced without gating
-  merges.
-- **`no-undef` is an error.** Browser and Web Worker globals are maintained by
-  hand in `BROWSER_GLOBALS` to avoid the `globals` dependency. The first time
-  you use a new browser API, add it there or lint will flag it.
+  `eqeqeq`, and `curly` run as warnings, not errors, so editors keep them
+  visually apart from the architecture, deployment, and correctness errors.
+  They still gate merges: `npm run lint` runs with `--max-warnings 0`, which
+  also fails on an `eslint-disable` comment that no longer suppresses anything.
+- **`no-undef` is an error.** Browser and Web Worker globals are listed by
+  hand in `eslint.config.js`, limited to the names `src/` uses, so an
+  undeclared `name` or `event` is not read silently from `window`, and the
+  first use of a new browser API is a prompt to check
+  [browser support](browser-support.md). When you use a new API, add it to
+  `SHARED_GLOBALS` if dedicated workers expose it too, or to
+  `WINDOW_ONLY_GLOBALS` if they do not. Window-only globals are off for every
+  module that runs in a worker, including the `utils/`, `domain/`, `config/`,
+  and persistence modules the workers import, so a DOM reference there fails
+  lint instead of throwing in the worker.
+  `tests/lint/workerGlobals.test.js` walks each worker's import graph and
+  fails when a module it reaches is not covered. It also checks each name's
+  map against the `globals` dev dependency's browser data; lint never reads
+  that package. If CHIVE stays stricter than the data on purpose, add the
+  name and the reason to the test's `WINDOW_ONLY_BY_POLICY`.
 
 ## Where Do I Put New Code?
 

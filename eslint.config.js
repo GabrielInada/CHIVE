@@ -27,57 +27,6 @@ const APP_STATE_READS = [
 	'sanitizeChartName',
 ];
 
-// Object- and array-returning read facades whose results must be treated
-// read-only (getState returns a clone, but its result is still not a legal
-// write target). The inline mutation guard below blocks `getXxx().a.b = c`
-// assignments AND inline mutating-method calls (`getXxx().a.push(...)`)
-// across all of src/. The aliased form (`const d = getXxx(); d.a = b`) is
-// caught separately by the local `chive/no-facade-getter-mutation` rule. If a
-// new object- or array-returning read facade is added to appState.js, add it
-// here too (and to the local rule's getter list).
-const FACADE_MUTABLE_GETTERS = '(getActiveDataset|getAllDatasets|getPanelCharts|getChartSnapshot|getPanelPlacement|getPanelBlocks|getState|getPersistenceStateView)';
-
-// Array methods that mutate the receiver in place. Kept in sync with
-// MUTATING_METHODS in eslint-rules/no-facade-getter-mutation.js.
-const FACADE_MUTATING_METHODS = '(push|pop|shift|unshift|splice|sort|reverse|fill|copyWithin)';
-
-const FACADE_MUTATION_MESSAGE =
-	'Mutating a facade getter return is forbidden, these are read-only views. ' +
-	'Use the corresponding facade write method (updateActiveDatasetConfig, ' +
-	'addChartSnapshot, …). See CONTRIBUTING.md §Architecture invariants.';
-
-// Inline facade-mutation selectors: catch `getXxx().a = b` (assignment) and
-// `getXxx().a.push(...)` (mutating method call) at depths 1 to 3. A direct
-// `getXxx().push(...)` is depth 1 (the getter call is the method's `.object`).
-// Mutating methods chained off a copy (`getXxx().slice().sort()`) are not
-// matched because the method's `.object` is the `slice()` call, not the getter.
-const FACADE_MUTATION_SELECTORS = [
-	{
-		selector: `AssignmentExpression[left.object.callee.name=/^${FACADE_MUTABLE_GETTERS}$/]`,
-		message: FACADE_MUTATION_MESSAGE,
-	},
-	{
-		selector: `AssignmentExpression[left.object.object.callee.name=/^${FACADE_MUTABLE_GETTERS}$/]`,
-		message: FACADE_MUTATION_MESSAGE,
-	},
-	{
-		selector: `AssignmentExpression[left.object.object.object.callee.name=/^${FACADE_MUTABLE_GETTERS}$/]`,
-		message: FACADE_MUTATION_MESSAGE,
-	},
-	{
-		selector: `CallExpression[callee.property.name=/^${FACADE_MUTATING_METHODS}$/][callee.object.callee.name=/^${FACADE_MUTABLE_GETTERS}$/]`,
-		message: FACADE_MUTATION_MESSAGE,
-	},
-	{
-		selector: `CallExpression[callee.property.name=/^${FACADE_MUTATING_METHODS}$/][callee.object.object.callee.name=/^${FACADE_MUTABLE_GETTERS}$/]`,
-		message: FACADE_MUTATION_MESSAGE,
-	},
-	{
-		selector: `CallExpression[callee.property.name=/^${FACADE_MUTATING_METHODS}$/][callee.object.object.object.callee.name=/^${FACADE_MUTABLE_GETTERS}$/]`,
-		message: FACADE_MUTATION_MESSAGE,
-	},
-];
-
 // Raw-static deployment guards. CHIVE can be served raw from src/ with no build
 // step, so bundler-only / Vite-only import forms must be hard errors, they
 // pass dev/test/Vite but break when src/ is served directly.
@@ -148,16 +97,24 @@ const VITE_ONLY_SYNTAX_SELECTORS = [
 	},
 ];
 
-// Hand-maintained (dep-free, by choice, see docs/development/architecture.md's minimal-footprint
-// stance). Combined window + Web Worker scope, since the ingest worker is linted
-// too. Add a global the first time a new browser/worker API is referenced in
-// src/; the set below is exactly what src/ uses today.
-const BROWSER_GLOBALS = {
-	window: 'readonly',
-	document: 'readonly',
+// Hand-maintained on purpose: no-undef then knows only the names src/ uses,
+// so an undeclared `name` or `event` is not read silently from window, and
+// the first use of a new browser API fails lint until someone checks it
+// against docs/development/browser-support.md. Add a global the first time a
+// new browser/worker API is referenced in src/; the sets below are exactly
+// what src/ uses today.
+//
+// SHARED_GLOBALS exist in both the window and a dedicated worker.
+// WINDOW_ONLY_GLOBALS are missing from a dedicated worker, where using one
+// throws a ReferenceError at runtime. Block (A1) turns them off for every
+// module that runs in a worker. tests/lint/workerGlobals.test.js checks each
+// name's map against the `globals` package's browser data (lint never reads
+// that package). Where CHIVE is stricter than the data, as with `Worker`
+// (the nested-worker constructor is not Baseline), the test's
+// WINDOW_ONLY_BY_POLICY records the reason.
+const SHARED_GLOBALS = {
 	console: 'readonly',
 	URL: 'readonly',
-	localStorage: 'readonly',
 	crypto: 'readonly',
 	globalThis: 'readonly',
 	TextEncoder: 'readonly',
@@ -169,20 +126,32 @@ const BROWSER_GLOBALS = {
 	requestAnimationFrame: 'readonly',
 	structuredClone: 'readonly',
 	indexedDB: 'readonly',
-	Node: 'readonly',
-	HTMLElement: 'readonly',
-	HTMLInputElement: 'readonly',
 	CustomEvent: 'readonly',
-	XMLSerializer: 'readonly',
 	AbortController: 'readonly',
 	AbortSignal: 'readonly',
-	ResizeObserver: 'readonly',
 	FileReader: 'readonly',
 	Blob: 'readonly',
-	Worker: 'readonly',
 	self: 'readonly',
 	DedicatedWorkerGlobalScope: 'readonly',
 };
+
+const WINDOW_ONLY_GLOBALS = {
+	window: 'readonly',
+	document: 'readonly',
+	localStorage: 'readonly',
+	Node: 'readonly',
+	HTMLElement: 'readonly',
+	HTMLInputElement: 'readonly',
+	XMLSerializer: 'readonly',
+	ResizeObserver: 'readonly',
+	Worker: 'readonly',
+};
+
+const BROWSER_GLOBALS = { ...SHARED_GLOBALS, ...WINDOW_ONLY_GLOBALS };
+
+const WORKER_UNAVAILABLE_GLOBALS = Object.fromEntries(
+	Object.keys(WINDOW_ONLY_GLOBALS).map(name => [name, 'off']),
+);
 
 const TEST_GLOBALS = {
 	...BROWSER_GLOBALS,
@@ -234,21 +203,47 @@ export default [
 				paths: BARE_IMPORT_BANS,
 				patterns: [NON_RELATIVE_SPECIFIER_BAN],
 			}],
-			'no-restricted-syntax': ['error',
-				...FACADE_MUTATION_SELECTORS,
-				...VITE_ONLY_SYNTAX_SELECTORS,
-			],
-			// General JS hygiene as non-blocking warnings (CI runs `npm run lint`
-			// with no --max-warnings, so these don't gate merges). See
-			// CONTRIBUTING.md §ESLint guards. `curly` uses 'multi-line' to match
-			// the codebase's brace-free single-line style (the default 'all'
-			// would flag ~500 existing statements).
+			'no-restricted-syntax': ['error', ...VITE_ONLY_SYNTAX_SELECTORS],
+			// General JS hygiene as warnings. They still gate merges, because
+			// `npm run lint` passes --max-warnings 0; `warn` only keeps them
+			// visually apart from the architecture errors in editors. See
+			// docs/development/contributor-reference.md §ESLint guards. `curly`
+			// uses 'multi-line' to match the codebase's brace-free single-line
+			// style (the default 'all' would flag ~500 existing statements).
 			'no-unused-vars': ['warn', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
 			'prefer-const': 'warn',
 			'no-var': 'warn',
 			'eqeqeq': 'warn',
 			'curly': ['warn', 'multi-line'],
 			'no-undef': 'error',
+		},
+	},
+
+	// (A1) Modules that run in a dedicated worker get no window-only globals,
+	// so `no-undef` reports a DOM reference that would throw in the worker.
+	// Unlike rules, languageOptions.globals merge across matching blocks, so
+	// this block only switches names off and leaves (A)'s import guards alone.
+	// A module imported by both threads gets the stricter worker set: utils/,
+	// domain/, and config/ are matched whole (they are DOM-free by contract),
+	// and the persistence modules are listed by name because the rest of
+	// services/persistence/ is main-thread code. blobBackend.js and
+	// sqlite/core.js also run on the main thread as the worker fallback.
+	// tests/lint/workerGlobals.test.js walks each worker's import graph and
+	// fails if a module it reaches is missing here.
+	{
+		files: [
+			'src/workers/**/*.js',
+			'src/utils/**/*.js',
+			'src/domain/**/*.js',
+			'src/config/**/*.js',
+			'src/types.js',
+			'src/services/persistence/errors.js',
+			'src/services/persistence/placementPayloads.js',
+			'src/services/persistence/backends/blobBackend.js',
+			'src/services/persistence/sqlite/**/*.js',
+		],
+		languageOptions: {
+			globals: WORKER_UNAVAILABLE_GLOBALS,
 		},
 	},
 
@@ -432,28 +427,26 @@ export default [
 		},
 	},
 
-	// (B3) Per-chart package leaf files (src/charts/<name>/): data, options,
-	// color, scales, math, axis helpers, encoding, palettes, and regression
-	// stay pure D3 math, interaction modules stay pure input/tooltip
-	// mechanics, and renderers draw from explicit inputs only.
+	// (B3) Per-chart package leaf files (src/charts/<name>/): every package file
+	// is a leaf unless it is listed in `ignores`. Data prep, options, scales,
+	// math, interaction mechanics, and renderers draw from explicit inputs only.
 	// None of them may reach app/, state/, features/, components/, ui/, or
 	// services/ (package-local and charts/shared modules, config, domain, utils,
 	// and vendor modules only). Localized strings arrive through context.labels; state
 	// never enters a renderer.
+	// The glob is inverted on purpose: an enumerated filename list let any new
+	// file or subdirectory escape every chart boundary. Only the integration
+	// files below get looser rules, from their own blocks: presentation.js (B4)
+	// and controls/ (B4a). shared/ (B3a) and registries/ (B3c) are not packages.
+	// Keep `ignores` explicit so this block does not depend on those later
+	// blocks replacing it.
 	{
-		files: [
-			'src/charts/*/data.js',
-			'src/charts/*/options.js',
-			'src/charts/*/color.js',
-			'src/charts/*/scales.js',
-			'src/charts/*/math.js',
-			'src/charts/*/axisHelpers.js',
-			'src/charts/*/encoding.js',
-			'src/charts/*/palettes.js',
-			'src/charts/*/regression.js',
-			'src/charts/*/regressionLayer.js',
-			'src/charts/*/interaction.js',
-			'src/charts/*/renderers/**/*.js',
+		files: ['src/charts/*/**/*.js'],
+		ignores: [
+			'src/charts/shared/**',
+			'src/charts/registries/**',
+			'src/charts/*/presentation.js',
+			'src/charts/*/controls/**',
 		],
 		rules: {
 			'no-restricted-imports': ['error', {
@@ -485,12 +478,14 @@ export default [
 		},
 	},
 
-	// (B3b) The chart catalog is presentation metadata, not an integration
-	// registry. Keep it and its static preview markup independent of feature
-	// modules, workspace components, and services so importing chart metadata
-	// cannot pull state or side-effecting code into a consumer.
+	// (B3b) Top-level src/charts/*.js files are presentation metadata (the
+	// catalog, its static preview markup, the workspace DOM ID contract), not an
+	// integration registry. Keep them independent of feature modules, workspace
+	// components, and services so importing chart metadata cannot pull state or
+	// side-effecting code into a consumer. The glob covers every top-level file
+	// so a new one cannot escape, as workspaceDomIds.js did under a filename list.
 	{
-		files: ['src/charts/catalog.js', 'src/charts/previews.js'],
+		files: ['src/charts/*.js'],
 		rules: {
 			'no-restricted-imports': ['error', {
 				paths: BARE_IMPORT_BANS,
@@ -699,12 +694,13 @@ export default [
 		},
 	},
 
-	// (E) Aliased facade-getter mutation guard. Catches
-	// `const d = getActiveDataset(); d.x = y`, the blind spot the inline
-	// no-restricted-syntax selectors above can't reach. Scope-aware + import-
-	// gated (see the rule banner; its FACADE_SOURCE_RE is path-shaped and must
-	// track this scope). Facade internals under state/ legitimately use the
-	// aliased-write pattern, so they are exempt.
+	// (E) Facade-getter mutation guard. Reports writes to a value returned by
+	// an appState.js getter, inline (`getActiveDataset().x = y`) or through a
+	// variable (`const d = getActiveDataset(); d.x = y`), and owns the only
+	// copy of the getter and mutating-method lists. Scope-aware + import-gated
+	// (see the rule banner; its FACADE_SOURCE_RE is path-shaped and must track
+	// this scope). Facade internals under state/ legitimately write the live
+	// objects they own, so they are exempt.
 	{
 		files: ['src/**/*.js'],
 		ignores: ['src/state/**'],
