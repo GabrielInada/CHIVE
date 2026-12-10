@@ -32,7 +32,6 @@ function createDefaultConfig() {
 		enabled: false,
 		expanded: false,
 		category: null,
-		groupColumn: null,
 		nestingColumns: [],
 		customTitle: '',
 		chartHeight: 700,

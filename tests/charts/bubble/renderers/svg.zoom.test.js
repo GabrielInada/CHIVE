@@ -21,7 +21,7 @@ describe('bubble chart zoom exploration', () => {
 
 	const groupedOpts = {
 		nestingMode: 'grouped',
-		groupColumn: 'grupo',
+		nestingColumns: ['grupo'],
 		zoomTransitionDuration: 0,
 	};
 
@@ -75,7 +75,7 @@ describe('bubble chart zoom exploration', () => {
 			category: 'categoria',
 			...BASE_OPTIONS,
 			nestingMode: 'flat',
-			groupColumn: 'grupo',
+			nestingColumns: ['grupo'],
 			zoomTransitionDuration: 0,
 		}, renderContext({ category: 'categoria' }, {
 			...BASE_OPTIONS,

@@ -166,7 +166,9 @@ chart's default, so controls, presentation flows, and renderers read those
 settings as stored. Rendering may derive display values but does
 not write repairs back. A restored config is canonicalized in memory; the
 existing persisted SQLite bytes are not rewritten until some later successful
-project save.
+project save. Older saved shapes never reach canonicalization: loading first
+migrates them by the project's chart config version stamp, in
+`domain/charts/chartConfigMigrations.js`.
 
 ## 7. Dependency Direction
 

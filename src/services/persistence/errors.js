@@ -11,6 +11,7 @@
 export const PROJECT_IMPORT_ERROR_NAMES = Object.freeze({
 	EMPTY_FILE: 'EmptyProjectFileError',
 	EMPTY_PROJECT: 'EmptyProjectImportError',
+	NEWER_VERSION: 'NewerProjectVersionError',
 	UNSUPPORTED_FILE: 'UnsupportedProjectFileError',
 	WORK_ONLY: 'WorkOnlyProjectImportError',
 });
@@ -145,6 +146,7 @@ export function getProjectImportErrorMessageKey(error) {
 	if (error?.name === PROJECT_IMPORT_ERROR_NAMES.WORK_ONLY) return 'chive-project-import-work-only-error';
 	if (error?.name === PROJECT_IMPORT_ERROR_NAMES.EMPTY_FILE) return 'chive-project-import-empty-file-error';
 	if (error?.name === PROJECT_IMPORT_ERROR_NAMES.EMPTY_PROJECT) return 'chive-project-import-empty-project-error';
+	if (error?.name === PROJECT_IMPORT_ERROR_NAMES.NEWER_VERSION) return 'chive-project-import-newer-version-error';
 	const message = String(error?.message || '').toLowerCase();
 	if (
 		error?.name === PROJECT_IMPORT_ERROR_NAMES.UNSUPPORTED_FILE

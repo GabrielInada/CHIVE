@@ -6,8 +6,7 @@
  * Each filled level adds an empty select below it, up to the depth cap, and
  * clearing a level drops the deeper ones. The levels offer the visible
  * columns other than the category, and a write keeps only those, so a forged
- * option cannot store a column the user cannot see. Legacy `groupColumn` is
- * read as the first level through `resolveNestingColumnsFromConfig`.
+ * option cannot store a column the user cannot see.
  *
  * @typedef {import('../../../types.js').CustomControlScope} CustomControlScope
  */
@@ -62,10 +61,7 @@ export function buildNestingLevels({ config, readConfig, context, writer, transl
 			// Normalize at the write sink so even a forged option cannot persist an
 			// out-of-allowlist or over-cap entry.
 			const normalized = normalizeColumnNameList(updated, { allowed, max: BUBBLE_CHART.maxNestingDepth });
-			writer.commit({
-				nestingColumns: normalized,
-				groupColumn: normalized[0] || null,
-			});
+			writer.commit({ nestingColumns: normalized });
 		});
 		levels.push(level);
 

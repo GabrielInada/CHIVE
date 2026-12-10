@@ -464,6 +464,7 @@
 	"chive-project-import-work-only-error": "A importação de projeto sem dados ainda não está disponível. Importe um projeto completo.",
 	"chive-project-import-empty-file-error": "O arquivo de projeto selecionado está vazio ou não pôde ser lido.",
 	"chive-project-import-empty-project-error": "O arquivo de projeto selecionado não contém dados de projeto importáveis.",
+	"chive-project-import-newer-version-error": "O arquivo de projeto selecionado foi salvo por uma versão mais nova do CHIVE. Atualize o CHIVE para importá-lo.",
 	"chive-project-import-confirm-title": "Substituir o projeto atual?",
 	"chive-project-import-confirm": "Importar um projeto substitui os datasets e o painel atuais. Deseja continuar?",
 	"chive-large-data-confirm-title": "Aviso de grande volume de dados",

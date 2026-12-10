@@ -428,7 +428,7 @@ SQLite schema version `2` contains (version `1` remains readable):
 
 | Table | Columns | Purpose |
 |---|---|---|
-| `meta` | `key`, `value` | Stores `format = chive-project` and `schema_version = 2`. |
+| `meta` | `key`, `value` | Stores `format = chive-project`, `schema_version = 2`, and the `cell_format_version` and `chart_config_version` stamps of the cells and chart configs it holds. |
 | `datasets` | `id`, `position`, `name`, `columns_json`, `selected_columns_json`, `chart_config_json`, `precomputed_stats_json`, `size_label`, `fingerprint`, `fingerprint_algorithm` | Dataset metadata/config and deterministic identity, excluding row payloads. |
 | `app_state` | `key`, `doc` | JSON documents for `data_state` with `activeDatasetId`, and `panel` without chart or placement payload arrays. |
 | `dataset_payload` | `dataset_id`, `rows_json` | Dataset rows keyed by dataset id. |
@@ -451,17 +451,20 @@ Normal boot hydration is:
    deserialize, and read the six schema tables.
 3. When there is no SQLite project and the migration marker is absent, attempt
    the one-time legacy raw-IndexedDB import.
-4. Validate dataset records, sanitize selected columns, canonicalize chart
-   config in memory, apply the injected panel-snapshot transform, and read
-   `chive.ui`.
+4. Validate dataset records, sanitize selected columns, migrate dataset and
+   Panel capture chart configs from their stored `chart_config_version`
+   (absent means version 0), canonicalize chart config in memory, apply the
+   injected panel-snapshot transform, and read `chive.ui`.
 5. Call `applyStateSnapshot` only when normalized project content or UI prefs are
    hydratable.
 
 If the SQLite read throws, `hydrateState` reports the error and returns before
 legacy migration or UI-pref hydration. If IndexedDB is unavailable, the
 application initializer does not call `hydrateState`, so UI-pref hydration is
-also skipped in that boot path. These are current behaviors, not storage
-guarantees.
+also skipped in that boot path. A project whose `chart_config_version` is
+newer than the build is still restored, with a console warning: refusing it
+here would leave autosave free to overwrite it. These are current behaviors,
+not storage guarantees.
 
 Autosave subscribes after hydration. Project events mark a revision dirty and
 schedule a two-second debounced whole-image save. A call while a save is active
@@ -502,7 +505,9 @@ since the last successful write can therefore be lost on an interrupted close.
 `exportProject` returns SQLite bytes and a generated filename. Full project
 import requires both `format = chive-project` and `schema_version = 1`; either
 missing key or any mismatched value rejects the file. Import then rejects
-work-only content, normalizes the snapshot, persists it as the browser's
+work-only content and a `chart_config_version` newer than the build, whose
+unknown settings would otherwise fall back to defaults, normalizes the
+snapshot, persists it as the browser's
 current project, and only afterward replaces in-memory data/panel state.
 Locale and browser settings are not project data.
 
@@ -536,14 +541,18 @@ whole project, so overlapping two produces a result neither asked for.
   A required follow-up is deferred by the owning module.
 - Wildcard subscription is reserved for sink-style consumers; the only current
   production site is `services/persistence/autoSave.js`.
-- `canonicalizeChartConfig` fills defaults, migrates known legacy shape, and
-  removes stale global-filter column references. It replaces an enumerated
-  setting whose value is not in its chart definition's `allowedValues` with the
-  chart's default; `mergeChartConfigWithDefaults`, which it builds on, first
-  translates legacy bar sorts `count-desc` / `count-asc` to `value-desc` /
-  `value-asc`, then applies the same check when Panel rehydration merges a saved
-  chart's block. It does not validate other scalars and does not remove every
-  unknown top-level key.
+- Saved chart configs older than `CHART_CONFIG_VERSION` are migrated on load by
+  the numbered steps in `domain/charts/chartConfigMigrations.js`, chosen by the
+  project's `chart_config_version` stamp rather than by sniffing values. A step
+  is added, with a version bump, only when a saved config must be rewritten to
+  be read correctly; a new field with a default needs neither.
+- `canonicalizeChartConfig` fills defaults and removes stale global-filter
+  column references. It replaces an enumerated setting whose value is not in
+  its chart definition's `allowedValues` with the chart's default;
+  `mergeChartConfigWithDefaults`, which it builds on, applies the same check
+  when Panel rehydration merges a saved chart's block. It recognizes no legacy
+  shapes, does not validate other scalars, and does not remove every unknown
+  top-level key.
   Render and Panel captures read the stored config as it is.
 - Persistence normalization, `addDataset`, emitting config writes, and
   `applyStateSnapshot` canonicalize committed dataset config. Hydration does not

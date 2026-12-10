@@ -27,6 +27,7 @@ import { errorFrom, namedError, PROJECT_IMPORT_ERROR_NAMES } from './errors.js';
 import { buildProjectFileName } from './projectFile.js';
 import { clearUiPrefs, readUiPrefs } from './uiPrefs.js';
 import { recordDiagnosticError } from '../diagnostics.js';
+import { isNewerChartConfigVersion } from '../../domain/charts/chartConfigMigrations.js';
 
 // The worker backend runs SQLite off the main thread. It does NOT statically
 // import sqlite, so this default keeps SQLite-WASM off the boot/main bundle
@@ -257,6 +258,15 @@ export async function importProjectBytes(bytes, { applyStateSnapshot, transformP
 			throw namedError(
 				PROJECT_IMPORT_ERROR_NAMES.WORK_ONLY,
 				'Work-only project imports are not supported yet',
+			);
+		}
+		// Refuse rather than load: settings this build does not know would fall
+		// back to defaults, and the import saves that lossy copy as the browser
+		// project.
+		if (isNewerChartConfigVersion(storedSnapshot?.chartConfigVersion)) {
+			throw namedError(
+				PROJECT_IMPORT_ERROR_NAMES.NEWER_VERSION,
+				`Project chart config version ${storedSnapshot.chartConfigVersion} is newer than this build reads`,
 			);
 		}
 
