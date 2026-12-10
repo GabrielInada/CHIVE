@@ -3,10 +3,12 @@
  * table preview. Reuses worker-precomputed stats when possible (see
  * {@link getNumericStats}); falls back to live computation for joined
  * datasets or filtered slices.
+ *
+ * @typedef {import('../../../types.js').ShownDataset} ShownDataset
+ * @typedef {Pick<ShownDataset, 'dataset' | 'rows' | 'visibleColumns'>} StatsInput
  */
 
 import { calculateNumericStatistics, calculateCategoricalStatistics } from '../../../domain/datasets/statistics.js';
-import { getActiveDataset } from '../../../state/appState.js';
 import { t, getLocale } from '../../../services/i18nService.js';
 import { formatNumber } from '../../../utils/formatters.js';
 import { STATS_CATEGORICAL_VERSION, STATS_NUMERIC_VERSION } from '../../../config/statistics.js';
@@ -32,16 +34,19 @@ const recomputedCategoricalStats = new WeakMap();
 
 /**
  * Reuse worker-computed numeric stats when the rows we're rendering are the
- * active dataset's full unfiltered rows and the cache was produced by the
- * current statistics implementation. Falls back to live calc for filtered
- * slices, and for restored datasets whose stale cache was dropped at hydrate
- * (see `withValidStats` in services/persistence/snapshot.js).
+ * dataset's own full rows and the cache was produced by the current
+ * statistics implementation. Falls back to live calc for filtered slices,
+ * and for restored datasets whose stale cache was dropped at hydrate (see
+ * `withValidStats` in services/persistence/snapshot.js).
+ *
+ * The full-rows test is by identity: `deriveShownDataset` hands back the
+ * dataset's own `rows` array when no global filter rule applies.
  *
  * @private
+ * @param {StatsInput} input
  */
-function getNumericStats(rows, visibleColumns) {
-	const dataset = getActiveDataset();
-	const isFullDatasetRows = Boolean(dataset) && dataset.rows === rows;
+function getNumericStats({ dataset, rows, visibleColumns }) {
+	const isFullDatasetRows = dataset.rows === rows;
 	const visibleNames = new Set(
 		visibleColumns.filter(c => c.type === 'number').map(c => c.name),
 	);
@@ -69,10 +74,10 @@ function getNumericStats(rows, visibleColumns) {
  * rules.
  *
  * @private
+ * @param {StatsInput} input
  */
-function getCategoricalStats(rows, visibleColumns) {
-	const dataset = getActiveDataset();
-	const isFullDatasetRows = Boolean(dataset) && dataset.rows === rows;
+function getCategoricalStats({ dataset, rows, visibleColumns }) {
+	const isFullDatasetRows = dataset.rows === rows;
 	const visibleNames = new Set(
 		visibleColumns.filter(c => c.type !== 'number').map(c => c.name),
 	);
@@ -123,12 +128,12 @@ function truncateText(text, maxLength = 18) {
  * min, max, mean, median). Hides the card when no numeric columns are
  * visible.
  *
- * @param {Array<Object<string, *>>} rows
- * @param {Array<{ name: string, type: string }>} visibleColumns
+ * @param {StatsInput} shown - The dataset, the rows to summarize, and the visible columns.
  * @returns {void}
  */
-export function renderNumericStats(rows, visibleColumns) {
-	const stats = getNumericStats(rows, visibleColumns);
+export function renderNumericStats(shown) {
+	const { visibleColumns } = shown;
+	const stats = getNumericStats(shown);
 	const cardStats = document.getElementById(VIEW_IDS.statsCard);
 
 	if (stats.length > 0) {
@@ -170,15 +175,14 @@ export function renderNumericStats(rows, visibleColumns) {
  * Hides the card when no categorical columns are visible. Empty columns
  * render an "empty" placeholder line.
  *
- * @param {Array<Object<string, *>>} rows
- * @param {Array<{ name: string, type: string }>} visibleColumns
+ * @param {StatsInput} shown - The dataset, the rows to summarize, and the visible columns.
  * @returns {void}
  */
-export function renderCategoricalStats(rows, visibleColumns) {
+export function renderCategoricalStats(shown) {
 	const card = document.getElementById(VIEW_IDS.categoricalStatsCard);
 	if (!card) return;
 
-	const stats = getCategoricalStats(rows, visibleColumns);
+	const stats = getCategoricalStats(shown);
 	const container = document.getElementById(VIEW_IDS.categoricalStatsContainer);
 	const badge = document.getElementById('badge-cat-columns');
 
