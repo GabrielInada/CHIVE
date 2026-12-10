@@ -186,13 +186,21 @@ function addSite(map, eventName, site) {
 	map.get(eventName).add(site);
 }
 
+const STATE_BUS_CALLEE_RE = /\b(?:emitStateChange|onStateChange)\b/;
+
 export function collectStateBusSites() {
 	const emitters = new Map();
 	const subscribers = new Map();
+	const linter = new Linter();
 	for (const absolutePath of javascriptFiles(path.join(repoRoot, 'src'))) {
+		const source = readFileSync(absolutePath, 'utf8');
+		// The visitor below only matches a callee spelled emitStateChange or
+		// onStateChange, so a file without either name cannot add a site.
+		// Parsing every file in src/ pushed the docs test past its 5 s timeout
+		// during a loaded full run.
+		if (!STATE_BUS_CALLEE_RE.test(source)) continue;
 		const relativePath = toPosix(path.relative(repoRoot, absolutePath));
-		const linter = new Linter();
-		const messages = linter.verify(readFileSync(absolutePath, 'utf8'), {
+		const messages = linter.verify(source, {
 			languageOptions: { ecmaVersion: 'latest', sourceType: 'module' },
 			plugins: {
 				docs: {
