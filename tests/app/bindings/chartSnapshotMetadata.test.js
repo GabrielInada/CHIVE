@@ -64,7 +64,7 @@ describe('buildChartSnapshotMetadata', () => {
 		expect(build('bubble')).toMatchObject({
 			category: '-',
 			valueColumn: null,
-			groupColumn: null,
+			nestingColumns: [],
 			summary: 'tr:chive-chart-control-bubble-category: - · tr:chive-chart-control-measure-count'
 				+ ' · tr:chive-chart-control-bubble-topn: tr:chive-chart-topn-all',
 		});
@@ -91,12 +91,12 @@ describe('buildChartSnapshotMetadata', () => {
 		);
 	});
 
-	it('includes the bubble group and a numeric top-N when set', () => {
-		withConfig({ bubble: { category: 'city', groupColumn: 'state', topN: 10 } });
+	it('includes the first bubble nesting level and a numeric top-N when set', () => {
+		withConfig({ bubble: { category: 'city', nestingColumns: ['state', 'county'], topN: 10 } });
 
 		expect(buildChartSnapshotMetadata(CHART_CONTAINERS.bubble)).toMatchObject({
 			category: 'city',
-			groupColumn: 'state',
+			nestingColumns: ['state', 'county'],
 			topN: 10,
 			summary: 'tr:chive-chart-control-bubble-category: city · tr:chive-chart-control-measure-count'
 				+ ' · tr:chive-chart-control-bubble-group: state · tr:chive-chart-control-bubble-topn: 10',

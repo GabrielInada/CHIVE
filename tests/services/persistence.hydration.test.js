@@ -247,8 +247,8 @@ describe('persistence', () => {
 		expect(bubble.nestingColumns).toHaveLength(8);
 		expect(bubble.nestingColumns).not.toContain('categoria');
 		expect(bubble.nestingColumns).not.toContain('undeclared');
-		// legacy pointer kept coherent with the canonical head; benign keys preserved.
-		expect(bubble.groupColumn).toBe('c0');
+		// the unversioned groupColumn mirror is migrated away; benign keys preserved.
+		expect(bubble).not.toHaveProperty('groupColumn');
 		expect(bubble.topN).toBe(20);
 		expect(bubble.category).toBe('categoria');
 		// other chart blocks keep their saved fields and are default-filled by canonicalize.
@@ -257,7 +257,7 @@ describe('persistence', () => {
 		expect(bar.enabled).toBe(false);
 	});
 
-	it('keeps a valid legacy groupColumn (and drops an undeclared one) when canonical filters away', async () => {
+	it('promotes a pre-multilevel bubble groupColumn to the first nesting level at hydrate', async () => {
 		configurePersistenceBackend({
 			available: () => true,
 			hydrate: async () => ({
@@ -277,7 +277,6 @@ describe('persistence', () => {
 							chartConfig: {
 								bubble: {
 									category: 'categoria',
-									nestingColumns: ['undeclared1', 'undeclared2'],
 									groupColumn: 'grupo',
 								},
 							},
@@ -294,15 +293,13 @@ describe('persistence', () => {
 		await hydrateState({ applyStateSnapshot });
 		const bubble = applyStateSnapshot.mock.calls[0][0].data.datasets[0].chartConfig.bubble;
 
-		// The undeclared nesting entries are dropped by sanitize, leaving an empty
-		// array with a valid legacy groupColumn; canonicalize then promotes that group
-		// into nestingColumns (same rendered result as before, promotion just moves to
-		// the restore boundary instead of the first render).
+		// The snapshot carries no chart config version, so the version 0 step
+		// promotes the group before the depth clamp sees it.
 		expect(bubble.nestingColumns).toEqual(['grupo']);
-		expect(bubble.groupColumn).toBe('grupo'); // valid legacy retained
+		expect(bubble).not.toHaveProperty('groupColumn');
 	});
 
-	it('drops an undeclared legacy groupColumn to null when canonical is empty', async () => {
+	it('promotes, then clamps away, an undeclared pre-multilevel groupColumn at hydrate', async () => {
 		configurePersistenceBackend({
 			available: () => true,
 			hydrate: async () => ({
@@ -339,7 +336,7 @@ describe('persistence', () => {
 		const bubble = applyStateSnapshot.mock.calls[0][0].data.datasets[0].chartConfig.bubble;
 
 		expect(bubble.nestingColumns).toEqual([]);
-		expect(bubble.groupColumn).toBeNull();
+		expect(bubble).not.toHaveProperty('groupColumn');
 	});
 
 	it('drops malformed hydrated dataset records at the service boundary', async () => {

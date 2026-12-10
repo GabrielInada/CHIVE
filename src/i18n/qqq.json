@@ -464,6 +464,7 @@
 	"chive-project-import-work-only-error": "Failure message when user tries to import a work-only export, which v1 intentionally does not support.",
 	"chive-project-import-empty-file-error": "Failure message when the selected project file has no readable bytes.",
 	"chive-project-import-empty-project-error": "Failure message when a valid project file has no datasets or panel data to import.",
+	"chive-project-import-newer-version-error": "Failure message when a project file stamps a chart config version newer than this build can read, so importing it would silently reset settings.",
 	"chive-project-import-confirm-title": "Heading in the confirmation dialog shown before importing a project that replaces current work.",
 	"chive-project-import-confirm": "Confirmation prompt before replacing current datasets and panel with imported project content.",
 	"chive-large-data-confirm-title": "Heading in a confirmation dialog warning that a file or result exceeds a recommended data threshold.",

@@ -151,7 +151,7 @@ describe('bubble chart visualization', () => {
 			category: 'categoria',
 			...BASE_OPTIONS,
 			nestingMode: 'flat',
-			groupColumn: 'grupo',
+			nestingColumns: ['grupo'],
 		}, renderContext({ category: 'categoria' }, {
 			...BASE_OPTIONS,
 		}));
@@ -174,7 +174,7 @@ describe('bubble chart visualization', () => {
 			category: 'categoria',
 			...BASE_OPTIONS,
 			nestingMode: 'grouped',
-			groupColumn: 'grupo',
+			nestingColumns: ['grupo'],
 		}, renderContext({ category: 'categoria' }, {
 			...BASE_OPTIONS,
 		}));
@@ -184,7 +184,7 @@ describe('bubble chart visualization', () => {
 		expect(container.querySelectorAll('g.bubble-node').length).toBe(4);
 	});
 
-	it('grouped mode without groupColumn or nestingColumns returns fail', () => {
+	it('grouped mode without nestingColumns returns fail', () => {
 		const container = document.getElementById('bubble');
 		const rows = [
 			{ categoria: 'A' },
@@ -217,7 +217,7 @@ describe('bubble chart visualization', () => {
 			category: 'categoria',
 			...BASE_OPTIONS,
 			nestingMode: 'grouped',
-			groupColumn: 'grupo',
+			nestingColumns: ['grupo'],
 			topN: 3,
 		}, renderContext({ category: 'categoria' }, {
 			...BASE_OPTIONS,
@@ -239,7 +239,7 @@ describe('bubble chart visualization', () => {
 			category: 'categoria',
 			...BASE_OPTIONS,
 			nestingMode: 'grouped',
-			groupColumn: 'grupo',
+			nestingColumns: ['grupo'],
 			measureMode: 'sum',
 			valueColumn: 'valor',
 			topN: 0,
@@ -285,7 +285,7 @@ describe('bubble chart visualization', () => {
 			category: 'categoria',
 			...BASE_OPTIONS,
 			nestingMode: 'grouped',
-			groupColumn: 'grupo',
+			nestingColumns: ['grupo'],
 		}, renderContext({ category: 'categoria' }, {
 			...BASE_OPTIONS,
 		}));

@@ -40,22 +40,18 @@ describe('mergePanelSnapshotConfigsWithDefaults', () => {
 		expect(config.showXAxisLabel).toBe(true);
 	});
 
-	it.each([
-		['count-desc', 'value-desc'],
-		['count-asc', 'value-asc'],
-	])('migrates the saved Panel sort %s while preserving its capture', (legacySort, sort) => {
-		const config = Object.freeze({ category: 'region', measureMode: 'sum', valueColumn: 'sales', sort: legacySort });
+	it('re-merges a capture config without touching its rows, columns or slots', () => {
+		const config = Object.freeze({ category: 'region', measureMode: 'sum', valueColumn: 'sales', sort: 'value-asc' });
 		const dataSnapshot = [{ region: 'North', sales: 12 }];
 		const columnsSnapshot = [{ name: 'region', type: 'text' }, { name: 'sales', type: 'number' }];
 		const snapshot = Object.freeze({ id: 'c1', type: 'bar', config, dataSnapshot, columnsSnapshot });
 		const panel = { charts: [snapshot], slots: { left: 'c1' } };
 		const result = mergePanelSnapshotConfigsWithDefaults(panel);
 
-		expect(result.charts[0].config).toMatchObject({ category: 'region', measureMode: 'sum', valueColumn: 'sales', sort });
+		expect(result.charts[0].config).toMatchObject({ category: 'region', measureMode: 'sum', valueColumn: 'sales', sort: 'value-asc' });
 		expect(result.charts[0].dataSnapshot).toBe(dataSnapshot);
 		expect(result.charts[0].columnsSnapshot).toBe(columnsSnapshot);
 		expect(result.slots).toEqual(panel.slots);
-		expect(config.sort).toBe(legacySort);
 		expect(mergePanelSnapshotConfigsWithDefaults(result)).toEqual(result);
 	});
 

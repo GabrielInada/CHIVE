@@ -51,22 +51,6 @@ describe('chartConfig', () => {
 			expect(result.scatter.categoricalPairMode).toBe('jitter');
 		});
 
-		it.each([
-			['count-desc', 'value-desc'],
-			['count-asc', 'value-asc'],
-		])('migrates saved bar sort %s without changing its direction', (legacySort, sort) => {
-			for (const measureMode of ['count', 'sum', 'mean']) {
-				const bar = Object.freeze({ sort: legacySort, measureMode, valueColumn: 'sales', topN: 5 });
-				const saved = Object.freeze({ bar });
-				const result = mergeChartConfigWithDefaults(saved);
-
-				expect(result.bar).toMatchObject({ sort, measureMode, valueColumn: 'sales', topN: 5 });
-				expect(canonicalizeChartConfig(result)).toEqual(result);
-				expect(saved.bar).toBe(bar);
-				expect(saved.bar.sort).toBe(legacySort);
-			}
-		});
-
 		it('merges partial network config with defaults', () => {
 			const result = mergeChartConfigWithDefaults({
 				network: { source: 'src', target: 'tgt' },
@@ -119,16 +103,6 @@ describe('chartConfig', () => {
 		it('fills an empty rules globalFilter when missing from legacy configs', () => {
 			const result = mergeChartConfigWithDefaults({ bar: { enabled: true } });
 			expect(result.globalFilter).toEqual({ rules: [], combine: 'AND' });
-		});
-
-		it('migrates a legacy single-filter globalFilter to a one-rule array', () => {
-			const result = mergeChartConfigWithDefaults({
-				globalFilter: { column: 'age', operator: 'gt', value: '30' },
-			});
-			expect(result.globalFilter.rules).toHaveLength(1);
-			expect(result.globalFilter.rules[0].column).toBe('age');
-			expect(result.globalFilter.rules[0].operator).toBe('gt');
-			expect(result.globalFilter.combine).toBe('AND');
 		});
 
 		it('preserves a previously-saved Bold colorScheme without migrating it', () => {
@@ -232,18 +206,10 @@ describe('chartConfig', () => {
 			}
 		});
 
-		it('promotes a legacy bubble groupColumn into nestingColumns', () => {
-			const result = canonicalizeChartConfig({ bubble: { groupColumn: 'grupo' } }, ['grupo']);
-			expect(result.bubble.nestingColumns).toEqual(['grupo']);
-		});
-
-		it('migrates a legacy single-filter globalFilter to a one-rule array', () => {
-			const result = canonicalizeChartConfig(
-				{ globalFilter: { column: 'age', operator: 'gt', value: '30' } },
-				['age'],
-			);
-			expect(result.globalFilter.rules).toHaveLength(1);
-			expect(result.globalFilter.rules[0].column).toBe('age');
+		it('forces a non-array bubble nestingColumns to an empty list', () => {
+			for (const nestingColumns of ['grupo', null, { 0: 'grupo' }]) {
+				expect(canonicalizeChartConfig({ bubble: { nestingColumns } }).bubble.nestingColumns).toEqual([]);
+			}
 		});
 
 		it('trims filter rules whose column is absent while keeping valid ones', () => {
@@ -281,9 +247,9 @@ describe('chartConfig', () => {
 			expect(canonicalizeChartConfig(once)).toEqual(once);
 		});
 
-		it('is idempotent with migrations and filter trimming', () => {
+		it('is idempotent with value replacement and filter trimming', () => {
 			const input = {
-				bubble: { groupColumn: 'grupo' },
+				bubble: { nestingColumns: ['grupo'] },
 				pie: { measureMode: 'mean' },
 				globalFilter: {
 					rules: [

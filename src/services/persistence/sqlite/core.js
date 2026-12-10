@@ -7,6 +7,7 @@
  * @typedef {import('../../../types.js').AppState} AppState
  */
 
+import { CHART_CONFIG_VERSION } from '../../../domain/charts/chartConfigMigrations.js';
 import { CELL_FORMAT_VERSION } from '../../../domain/datasets/cellValues.js';
 import { isStringLimitError, payloadTooLargeError } from '../errors.js';
 import { mapPlacementPayloads, placementKey } from '../placementPayloads.js';
@@ -17,6 +18,10 @@ export const SQLITE_FORMAT = 'chive-project';
 // Meta key for the generation of the stored cell format. Projects saved before
 // cells were canonical have none, and readers that predate it ignore it.
 const CELL_FORMAT_META_KEY = 'cell_format_version';
+
+// Meta key for the chart config version of every dataset config and Panel
+// capture in the project. Projects saved before it existed have none.
+const CHART_CONFIG_META_KEY = 'chart_config_version';
 
 /**
  * Serialize rows, naming their owner when the text would exceed the engine's
@@ -127,8 +132,8 @@ function getActiveDatasetId(snapshot, datasets) {
 		: null;
 }
 
-function readCellFormatVersion(db) {
-	const [row] = selectRows(db, 'SELECT value FROM meta WHERE key = ?', [CELL_FORMAT_META_KEY]);
+function readMetaVersion(db, key) {
+	const [row] = selectRows(db, 'SELECT value FROM meta WHERE key = ?', [key]);
 	const version = Number(row?.value);
 	return Number.isInteger(version) && version > 0 ? version : null;
 }
@@ -229,6 +234,7 @@ export function writeSnapshot(db, snapshot, { fingerprintsByDatasetId } = {}) {
 		bindExec(db, 'INSERT INTO meta(key, value) VALUES (?, ?)', ['format', SQLITE_FORMAT]);
 		bindExec(db, 'INSERT INTO meta(key, value) VALUES (?, ?)', ['schema_version', SQLITE_SCHEMA_VERSION]);
 		bindExec(db, 'INSERT INTO meta(key, value) VALUES (?, ?)', [CELL_FORMAT_META_KEY, String(CELL_FORMAT_VERSION)]);
+		bindExec(db, 'INSERT INTO meta(key, value) VALUES (?, ?)', [CHART_CONFIG_META_KEY, String(CHART_CONFIG_VERSION)]);
 
 		datasets.forEach((dataset, position) => {
 			const fingerprint = getFingerprintForDataset(dataset, fingerprintsByDatasetId);
@@ -303,7 +309,7 @@ export function writeSnapshot(db, snapshot, { fingerprintsByDatasetId } = {}) {
  * Read a project snapshot from the SQLite DB.
  *
  * @param {*} db sqlite-wasm oo1 DB instance
- * @returns {{ cellFormatVersion: number | null, data: { datasets: Array<Object>, activeDatasetId: string | null }, panel: Object | null }} `cellFormatVersion` is `null` for projects saved before cells were canonical.
+ * @returns {{ cellFormatVersion: number | null, chartConfigVersion: number | null, data: { datasets: Array<Object>, activeDatasetId: string | null }, panel: Object | null }} `cellFormatVersion` is `null` for projects saved before cells were canonical, and `chartConfigVersion` for projects saved before chart configs were versioned.
  */
 export function readSnapshot(db) {
 	applySchema(db);
@@ -367,7 +373,8 @@ export function readSnapshot(db) {
 
 	const dataState = isNonArrayObject(appStateDocs.data_state) ? appStateDocs.data_state : {};
 	return {
-		cellFormatVersion: readCellFormatVersion(db),
+		cellFormatVersion: readMetaVersion(db, CELL_FORMAT_META_KEY),
+		chartConfigVersion: readMetaVersion(db, CHART_CONFIG_META_KEY),
 		data: {
 			datasets,
 			activeDatasetId: dataState.activeDatasetId || null,

@@ -268,18 +268,6 @@ describe('openGlobalFilterDialog (multi-rule)', () => {
 		expect(columnSelect.value).toBe('region');
 	});
 
-	it('migrates legacy single-filter input into one preloaded rule', () => {
-		openGlobalFilterDialog({
-			rows,
-			allColumns,
-			numericColumns,
-			initialFilter: { column: 'region', mode: 'categorical', include: ['v:North'] },
-			translate,
-		});
-
-		expect(document.querySelectorAll('.gf-rule-card').length).toBe(1);
-	});
-
 	it('toggles categorical checkboxes from an empty include set', () => {
 		openGlobalFilterDialog({
 			rows,

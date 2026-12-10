@@ -13,12 +13,17 @@ import {
 	goodRecord,
 	makeBackend,
 	makeSnapshot,
+	withProjectMeta,
 	writeLegacyState,
+	writeProjectBytes,
 } from './persistence.testSupport.js';
 import { clearErrorLog, getErrorLog } from '../../src/services/diagnostics.js';
 import { STATS_CATEGORICAL_VERSION, STATS_NUMERIC_VERSION } from '../../src/config/statistics.js';
 import { calculateCategoricalStatistics } from '../../src/domain/datasets/statistics.js';
 import { mergePanelSnapshotConfigsWithDefaults } from '../../src/domain/panel/rehydration.js';
+import { mergeChartConfigWithDefaults } from '../../src/domain/charts/chartConfig.js';
+import { CHART_CONFIG_VERSION } from '../../src/domain/charts/chartConfigMigrations.js';
+import { getProjectImportErrorMessageKey } from '../../src/services/persistence/errors.js';
 
 describe('persistence', () => {
 	beforeEach(async () => {
@@ -172,20 +177,25 @@ describe('persistence', () => {
 			const applyStateSnapshot = vi.fn();
 			const hooks = { applyStateSnapshot, transformPanel: mergePanelSnapshotConfigsWithDefaults };
 
-			if (entryPoint === 'project import') {
+			// Each entry point reads data saved before chart configs carried a
+			// version stamp, so the version 0 steps rename the sorts.
+			if (entryPoint === 'legacy IndexedDB') {
+				await writeLegacyState({
+					datasets: saved.data.datasets,
+					panelRecord: { ...saved.panel, activeDatasetId: 'legacy-names' },
+				});
+				await hydrateState(hooks);
+			} else {
 				const exported = await exportProject(saved);
 				expect(exported.ok).toBe(true);
-				expect((await importProjectBytes(exported.bytes, hooks)).ok).toBe(true);
-			} else {
-				if (entryPoint === 'legacy IndexedDB') {
-					await writeLegacyState({
-						datasets: saved.data.datasets,
-						panelRecord: { ...saved.panel, activeDatasetId: 'legacy-names' },
-					});
+				const unstamped = await withProjectMeta(exported.bytes, 'chart_config_version', null);
+				if (entryPoint === 'project import') {
+					expect((await importProjectBytes(unstamped, hooks)).ok).toBe(true);
 				} else {
-					expect((await persistState(saved)).ok).toBe(true);
+					configurePersistenceBackend(makeBackend({ dbName: 'chive-unstamped-reload' }));
+					await writeProjectBytes('chive-unstamped-reload', unstamped);
+					await hydrateState(hooks);
 				}
-				await hydrateState(hooks);
 			}
 
 			expect(applyStateSnapshot).toHaveBeenCalledTimes(1);
@@ -239,6 +249,65 @@ describe('persistence', () => {
 
 		expect(applyStateSnapshot.mock.calls[0][0].data.datasets[0].precomputedStats)
 			.toEqual(precomputedStats);
+	});
+
+	describe('chart config version stamp', () => {
+		function sortSnapshot(sort) {
+			return makeSnapshot({
+				data: {
+					activeDatasetId: 'stamped',
+					datasets: [{ ...goodRecord('stamped'), chartConfig: { bar: { sort } } }],
+				},
+			});
+		}
+
+		it('reads a stamped project by its stamp, not by sniffing its values', async () => {
+			// A current-version file never holds `count-asc`; finding one proves the
+			// stamp, not the value, decides whether the version 0 steps run.
+			const exported = await exportProject(sortSnapshot('count-asc'));
+			const applyStateSnapshot = vi.fn();
+
+			expect((await importProjectBytes(exported.bytes, { applyStateSnapshot })).ok).toBe(true);
+
+			const defaultSort = mergeChartConfigWithDefaults({}).bar.sort;
+			expect(applyStateSnapshot.mock.calls[0][0].data.datasets[0].chartConfig.bar.sort).toBe(defaultSort);
+		});
+
+		it('refuses to import a project from a newer CHIVE and keeps the browser project', async () => {
+			expect((await persistState(sortSnapshot('value-asc'))).ok).toBe(true);
+			const exported = await exportProject(sortSnapshot('value-desc'));
+			const newer = await withProjectMeta(exported.bytes, 'chart_config_version', CHART_CONFIG_VERSION + 1);
+			const applyStateSnapshot = vi.fn();
+
+			const result = await importProjectBytes(newer, { applyStateSnapshot });
+
+			expect(result.ok).toBe(false);
+			expect(getProjectImportErrorMessageKey(result.error)).toBe('chive-project-import-newer-version-error');
+			expect(applyStateSnapshot).not.toHaveBeenCalled();
+			const kept = vi.fn();
+			await hydrateState({ applyStateSnapshot: kept });
+			expect(kept.mock.calls[0][0].data.datasets[0].chartConfig.bar.sort).toBe('value-asc');
+		});
+
+		it('still restores a browser project from a newer CHIVE, with a warning', async () => {
+			const exported = await exportProject(sortSnapshot('value-desc'));
+			const newer = await withProjectMeta(exported.bytes, 'chart_config_version', CHART_CONFIG_VERSION + 1);
+			configurePersistenceBackend(makeBackend({ dbName: 'chive-newer-reload' }));
+			await writeProjectBytes('chive-newer-reload', newer);
+			const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+			const applyStateSnapshot = vi.fn();
+			let warnings;
+
+			try {
+				await hydrateState({ applyStateSnapshot });
+				warnings = warn.mock.calls.flat().join(' ');
+			} finally {
+				warn.mockRestore();
+			}
+
+			expect(applyStateSnapshot.mock.calls[0][0].data.datasets[0].chartConfig.bar.sort).toBe('value-desc');
+			expect(warnings).toContain('saved by a newer CHIVE');
+		});
 	});
 
 	it('clearPersistedState removes project/UI state, sets the legacy tombstone, and keeps browser preferences', async () => {

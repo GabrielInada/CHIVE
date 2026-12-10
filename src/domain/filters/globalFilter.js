@@ -5,9 +5,9 @@
  * across panelController (when building chart snapshots), domain chart-config
  * canonicalization, and the global filter dialog component.
  *
- * Migrates legacy single-rule filters (pre-2.0) into the rules-array shape
- * on the fly via {@link normalizeGlobalFilter}, direct callers should
- * always run input through normalize before reading.
+ * Direct callers should run input through {@link normalizeGlobalFilter}
+ * before reading. Saved single-rule filters (pre-2.0) are migrated to the
+ * rules-array shape on load, in `domain/charts/chartConfigMigrations.js`.
  *
  * @typedef {import('../../types.js').GlobalFilter} GlobalFilter
  * @typedef {import('../../types.js').GlobalFilterRule} GlobalFilterRule
@@ -36,12 +36,8 @@ function ruleHasColumn(rule) {
 }
 
 /**
- * Coerce any input into the canonical {@link GlobalFilter} shape. Handles
- * three input shapes:
- *   1. The canonical `{ rules, combine }` (current).
- *   2. An object without a `rules` array, read as a legacy single-rule
- *      filter and promoted to a one-rule array when it names a column.
- *   3. Anything else, collapses to an empty filter.
+ * Coerce any input into the canonical {@link GlobalFilter} shape. Anything
+ * other than an object with a `rules` array collapses to an empty filter.
  *
  * Rules without a column are filtered out; remaining rules are individually
  * normalized via {@link normalizeFilterRule}. Without `numericColumns`, every
@@ -52,13 +48,11 @@ function ruleHasColumn(rule) {
  * @returns {GlobalFilter}
  */
 export function normalizeGlobalFilter(rawFilter, numericColumns = []) {
-	if (!rawFilter || typeof rawFilter !== 'object') {
+	if (!rawFilter || typeof rawFilter !== 'object' || !Array.isArray(rawFilter.rules)) {
 		return createEmptyGlobalFilter();
 	}
 
-	// A legacy single-rule filter (pre-2.0) is itself the rule.
-	const rules = Array.isArray(rawFilter.rules) ? rawFilter.rules : [rawFilter];
-	const normalized = rules
+	const normalized = rawFilter.rules
 		.filter(rule => ruleHasColumn(rule))
 		.map(rule => normalizeFilterRule(rule, numericColumns));
 

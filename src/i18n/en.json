@@ -464,6 +464,7 @@
 	"chive-project-import-work-only-error": "Work-only project import is not available yet. Import a full project file.",
 	"chive-project-import-empty-file-error": "The selected project file is empty or unreadable.",
 	"chive-project-import-empty-project-error": "The selected project file does not contain importable project data.",
+	"chive-project-import-newer-version-error": "The selected project file was saved by a newer version of CHIVE. Update CHIVE to import it.",
 	"chive-project-import-confirm-title": "Replace current project?",
 	"chive-project-import-confirm": "Importing a project replaces the current datasets and panel. Continue?",
 	"chive-large-data-confirm-title": "Large data warning",

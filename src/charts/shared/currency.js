@@ -10,7 +10,7 @@ export function getChartCurrencies(config, columnCurrencyByName = {}) {
 		z: currencyOf(config.z),
 		category: currencyOf(config.category),
 		weight: currencyOf(config.weight),
-		nesting: (Array.isArray(config.nestingColumns) ? config.nestingColumns : [config.groupColumn]).map(currencyOf),
+		nesting: (Array.isArray(config.nestingColumns) ? config.nestingColumns : []).map(currencyOf),
 		measure: measureUsesValueColumn(config.measureMode) ? currencyOf(config.valueColumn) : undefined,
 	};
 }

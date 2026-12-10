@@ -10,11 +10,9 @@ import { BUBBLE_CHART } from '../../../config/charts/definitions/bubble.js';
 import { normalizeColumnNameList } from '../../../domain/datasets/columns.js';
 
 /**
- * Resolve the effective nesting-column list for a bubble config. Normalizes the
- * canonical `nestingColumns` first (type-filter, de-dupe, optional visible-column
- * filter, and the shared depth cap); only when that is empty does it fall back to
- * the legacy single `groupColumn`, routed through the same helper so an empty or
- * non-string group never becomes a `['']` level.
+ * Resolve the effective nesting-column list for a bubble config: its
+ * `nestingColumns` type-filtered, de-duplicated, optionally limited to visible
+ * columns, and capped at the shared depth.
  *
  * @internal
  * @param {Object} config - The bubble chart config block.
@@ -22,9 +20,7 @@ import { normalizeColumnNameList } from '../../../domain/datasets/columns.js';
  * @returns {string[]}
  */
 export function resolveNestingColumnsFromConfig(config, allowed = null) {
-	const canonical = normalizeColumnNameList(config.nestingColumns, { allowed, max: BUBBLE_CHART.maxNestingDepth });
-	if (canonical.length > 0) return canonical;
-	return normalizeColumnNameList([config.groupColumn], { allowed, max: 1 });
+	return normalizeColumnNameList(config.nestingColumns, { allowed, max: BUBBLE_CHART.maxNestingDepth });
 }
 
 /**

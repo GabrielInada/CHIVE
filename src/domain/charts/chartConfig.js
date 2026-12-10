@@ -1,10 +1,11 @@
 /**
  * CHIVE chart-configuration product rules.
  *
- * Owns deep merge with static defaults, legacy migration, malformed-block
- * hardening, the enumerated-value check against each chart's definition, and
- * column-aware stale-filter trimming. This module is pure and DOM-free; the
- * default data itself lives in config/charts/definitions/.
+ * Owns deep merge with static defaults, malformed-block hardening, the
+ * enumerated-value check against each chart's definition, and column-aware
+ * stale-filter trimming. Older saved shapes are migrated by version before
+ * they reach this module, in `chartConfigMigrations.js`. This module is pure
+ * and DOM-free; the default data itself lives in config/charts/definitions/.
  *
  * @typedef {import('../../types.js').ChartConfig} ChartConfig
  */
@@ -27,7 +28,7 @@ function nonArrayObjectOrEmpty(value) {
 }
 
 /**
- * Pull the global filter out of a saved config, normalizing legacy shapes.
+ * Pull the global filter out of a saved config, normalizing its shape.
  *
  * @private
  * @param {*} config
@@ -67,16 +68,11 @@ function withAllowedValues(block, allowedValues, defaultBlock) {
  * Deep-merge `chartConfig` onto the defaults. User-set fields always
  * win; missing fields fall back to defaults. The merge is per-chart-type
  * (each `bar`, `scatter`, … block is independently shallow-merged), with
- * one nested case (`scatter.regression`) handled explicitly.
+ * one nested case (`scatter.regression`) handled explicitly, and bubble's
+ * `nestingColumns` forced to an array.
  *
- * The `bubble` block has special handling: if the saved config lacks
- * `nestingColumns` but has a legacy single `groupColumn`, it is promoted
- * into a one-element `nestingColumns` array. This preserves pre-multilevel
- * bubble configs across reloads.
- *
- * Legacy bar sort names `count-desc` and `count-asc` become `value-desc` and
- * `value-asc` before the allowed-value check, preserving saved sort direction
- * for count, sum, and mean measures, including Panel captures.
+ * Older saved shapes are not recognized here: loading migrates them by their
+ * version stamp first, in `chartConfigMigrations.js`.
  *
  * Each block's enumerated settings, the keys of its chart definition's
  * `allowedValues`, then hold only values the chart offers: any other value
@@ -128,13 +124,7 @@ export function mergeChartConfigWithDefaults(chartConfig) {
 		},
 		bubble: (() => {
 			const merged = { ...defaults.bubble, ...nonArrayObjectOrEmpty(config.bubble) };
-			if (Array.isArray(merged.nestingColumns) && merged.nestingColumns.length > 0) {
-				// nestingColumns already set, keep it
-			} else if (merged.groupColumn && typeof merged.groupColumn === 'string') {
-				merged.nestingColumns = [merged.groupColumn];
-			} else {
-				merged.nestingColumns = [];
-			}
+			if (!Array.isArray(merged.nestingColumns)) merged.nestingColumns = [];
 			return merged;
 		})(),
 		line: {
@@ -151,11 +141,6 @@ export function mergeChartConfigWithDefaults(chartConfig) {
 		},
 	};
 
-	// Both dataset configs and saved Panel snapshots pass through this migration.
-	// Translate before enum validation so an ascending choice cannot fall back.
-	if (merged.bar.sort === 'count-desc') merged.bar.sort = 'value-desc';
-	else if (merged.bar.sort === 'count-asc') merged.bar.sort = 'value-asc';
-
 	for (const { key, allowedValues } of Object.values(CHART_DEFINITIONS)) {
 		merged[key] = withAllowedValues(merged[key], allowedValues, defaults[key]);
 	}
@@ -163,13 +148,13 @@ export function mergeChartConfigWithDefaults(chartConfig) {
 }
 
 /**
- * Bring a (possibly-partial or legacy) chart config to its canonical shape:
- * default-filled and legacy-migrated via {@link mergeChartConfigWithDefaults},
- * then stale global-filter rules trimmed against `columnNames`. Pure and
- * idempotent. "Canonical" here means object/default shape, legacy migration,
- * the enumerated settings each chart definition lists in `allowedValues`, and
- * stale-column filter cleanup; it does not validate other scalar values and does
- * not strip unknown top-level keys.
+ * Bring a (possibly-partial) current-version chart config to its canonical
+ * shape: default-filled via {@link mergeChartConfigWithDefaults}, then stale
+ * global-filter rules trimmed against `columnNames`. Pure and idempotent.
+ * "Canonical" here means object/default shape, the enumerated settings each
+ * chart definition lists in `allowedValues`, and stale-column filter cleanup;
+ * it does not validate other scalar values and does not strip unknown
+ * top-level keys.
  *
  * @param {*} chartConfig - Saved (possibly partial/malformed) chart config.
  * @param {string[]} [columnNames] - Dataset column names. Omit when column context is not trustworthy: filter rules are then kept (shape-normalized) rather than trimmed, since `resolveGlobalFilterForColumns` would treat a non-array as "no columns" and drop them all.
