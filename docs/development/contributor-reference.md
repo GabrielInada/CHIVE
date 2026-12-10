@@ -186,9 +186,21 @@ these rule classes in [`eslint.config.js`](../../eslint.config.js):
   `eqeqeq`, and `curly` run as warnings, not errors. Architecture, deployment,
   and correctness rules are errors; general style is surfaced without gating
   merges.
-- **`no-undef` is an error.** Browser and Web Worker globals are maintained by
-  hand in `BROWSER_GLOBALS` to avoid the `globals` dependency. The first time
-  you use a new browser API, add it there or lint will flag it.
+- **`no-undef` is an error.** Browser and Web Worker globals are listed by
+  hand in `eslint.config.js`, limited to the names `src/` uses, so an
+  undeclared `name` or `event` is not read silently from `window`, and the
+  first use of a new browser API is a prompt to check
+  [browser support](browser-support.md). When you use a new API, add it to
+  `SHARED_GLOBALS` if dedicated workers expose it too, or to
+  `WINDOW_ONLY_GLOBALS` if they do not. Window-only globals are off for every
+  module that runs in a worker, including the `utils/`, `domain/`, `config/`,
+  and persistence modules the workers import, so a DOM reference there fails
+  lint instead of throwing in the worker.
+  `tests/lint/workerGlobals.test.js` walks each worker's import graph and
+  fails when a module it reaches is not covered. It also checks each name's
+  map against the `globals` dev dependency's browser data; lint never reads
+  that package. If CHIVE stays stricter than the data on purpose, add the
+  name and the reason to the test's `WINDOW_ONLY_BY_POLICY`.
 
 ## Where Do I Put New Code?
 

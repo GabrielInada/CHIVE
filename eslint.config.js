@@ -148,16 +148,24 @@ const VITE_ONLY_SYNTAX_SELECTORS = [
 	},
 ];
 
-// Hand-maintained (dep-free, by choice, see docs/development/architecture.md's minimal-footprint
-// stance). Combined window + Web Worker scope, since the ingest worker is linted
-// too. Add a global the first time a new browser/worker API is referenced in
-// src/; the set below is exactly what src/ uses today.
-const BROWSER_GLOBALS = {
-	window: 'readonly',
-	document: 'readonly',
+// Hand-maintained on purpose: no-undef then knows only the names src/ uses,
+// so an undeclared `name` or `event` is not read silently from window, and
+// the first use of a new browser API fails lint until someone checks it
+// against docs/development/browser-support.md. Add a global the first time a
+// new browser/worker API is referenced in src/; the sets below are exactly
+// what src/ uses today.
+//
+// SHARED_GLOBALS exist in both the window and a dedicated worker.
+// WINDOW_ONLY_GLOBALS are missing from a dedicated worker, where using one
+// throws a ReferenceError at runtime. Block (A1) turns them off for every
+// module that runs in a worker. tests/lint/workerGlobals.test.js checks each
+// name's map against the `globals` package's browser data (lint never reads
+// that package). Where CHIVE is stricter than the data, as with `Worker`
+// (the nested-worker constructor is not Baseline), the test's
+// WINDOW_ONLY_BY_POLICY records the reason.
+const SHARED_GLOBALS = {
 	console: 'readonly',
 	URL: 'readonly',
-	localStorage: 'readonly',
 	crypto: 'readonly',
 	globalThis: 'readonly',
 	TextEncoder: 'readonly',
@@ -169,20 +177,32 @@ const BROWSER_GLOBALS = {
 	requestAnimationFrame: 'readonly',
 	structuredClone: 'readonly',
 	indexedDB: 'readonly',
-	Node: 'readonly',
-	HTMLElement: 'readonly',
-	HTMLInputElement: 'readonly',
 	CustomEvent: 'readonly',
-	XMLSerializer: 'readonly',
 	AbortController: 'readonly',
 	AbortSignal: 'readonly',
-	ResizeObserver: 'readonly',
 	FileReader: 'readonly',
 	Blob: 'readonly',
-	Worker: 'readonly',
 	self: 'readonly',
 	DedicatedWorkerGlobalScope: 'readonly',
 };
+
+const WINDOW_ONLY_GLOBALS = {
+	window: 'readonly',
+	document: 'readonly',
+	localStorage: 'readonly',
+	Node: 'readonly',
+	HTMLElement: 'readonly',
+	HTMLInputElement: 'readonly',
+	XMLSerializer: 'readonly',
+	ResizeObserver: 'readonly',
+	Worker: 'readonly',
+};
+
+const BROWSER_GLOBALS = { ...SHARED_GLOBALS, ...WINDOW_ONLY_GLOBALS };
+
+const WORKER_UNAVAILABLE_GLOBALS = Object.fromEntries(
+	Object.keys(WINDOW_ONLY_GLOBALS).map(name => [name, 'off']),
+);
 
 const TEST_GLOBALS = {
 	...BROWSER_GLOBALS,
@@ -249,6 +269,34 @@ export default [
 			'eqeqeq': 'warn',
 			'curly': ['warn', 'multi-line'],
 			'no-undef': 'error',
+		},
+	},
+
+	// (A1) Modules that run in a dedicated worker get no window-only globals,
+	// so `no-undef` reports a DOM reference that would throw in the worker.
+	// Unlike rules, languageOptions.globals merge across matching blocks, so
+	// this block only switches names off and leaves (A)'s import guards alone.
+	// A module imported by both threads gets the stricter worker set: utils/,
+	// domain/, and config/ are matched whole (they are DOM-free by contract),
+	// and the persistence modules are listed by name because the rest of
+	// services/persistence/ is main-thread code. blobBackend.js and
+	// sqlite/core.js also run on the main thread as the worker fallback.
+	// tests/lint/workerGlobals.test.js walks each worker's import graph and
+	// fails if a module it reaches is missing here.
+	{
+		files: [
+			'src/workers/**/*.js',
+			'src/utils/**/*.js',
+			'src/domain/**/*.js',
+			'src/config/**/*.js',
+			'src/types.js',
+			'src/services/persistence/errors.js',
+			'src/services/persistence/placementPayloads.js',
+			'src/services/persistence/backends/blobBackend.js',
+			'src/services/persistence/sqlite/**/*.js',
+		],
+		languageOptions: {
+			globals: WORKER_UNAVAILABLE_GLOBALS,
 		},
 	},
 
