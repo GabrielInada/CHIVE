@@ -53,8 +53,10 @@ JSDoc rules:
   `src/domain/filters/`, `src/domain/panel/`, `src/features/settings/`,
   the files directly in `src/charts/`, and `src/types.js`. A new file in one of
   those folders starts with `// @ts-check`; any other file gets it once it type
-  checks clean. A typedef is only verified where a checked file uses it, so
-  opting in a file is also what protects the typedefs it reads. The direction
+  checks clean. Imports resolve with `NodeNext`, which needs the explicit
+  `.js` extension, as the browser does. A typedef is only verified where a
+  checked file uses it, so opting in a file is also what protects the
+  typedefs it reads. The direction
   is to turn `checkJs` on for all of `src/` once most files pass, marking the
   few that still fail with `// @ts-nocheck`. The check runs only in
   development and CI; production still serves `src/` unbuilt.
@@ -75,8 +77,6 @@ JSDoc rules:
   live in [Architecture reference](architecture-reference.md). Mutation helpers
   under `src/state/panel/` are `@internal` and must not be imported from
   outside `panelStateFacade.js`.
-- **`@ts-check` is not enabled**, by choice. JSDoc here is documentation only;
-  editors can use it for hover/intellisense without type validation.
 - **No HTML site generation:** no typedoc or jsdoc CLI. Hover and source reading
   are the deliverable.
 

@@ -48,7 +48,7 @@ export function getNumericFilterDomain(rows, column) {
  * normalization fallback, go
  * through this so the shape stays canonical.
  *
- * @returns {Omit<GlobalFilterRule, 'min' | 'max'> & { exclude: string[], search: string, value: string, min: string, max: string }} Default rule with no column selected. `min` and `max` hold the raw input text, not numbers.
+ * @returns {GlobalFilterRule & { exclude: string[], search: string, value: string, min: string, max: string }} Default rule with no column selected. A fresh draft holds its bounds as empty input text.
  */
 export function createDefaultFilterRule() {
   return {
@@ -84,7 +84,7 @@ export function toCategoryToken(value) {
  *
  * @param {Object | null | undefined} rawFilter - Possibly-partial filter; defaults applied for missing fields.
  * @param {string[]} [numericColumns=[]] - Column names that should be treated as numeric for mode detection.
- * @returns {GlobalFilterRule & { exclude: string[], search: string, value: string, min: string, max: string }}
+ * @returns {GlobalFilterRule & { exclude: string[], search: string, value: number | string, min: number | string, max: number | string }} Bounds keep whatever form the input had.
  */
 export function normalizeFilterRule(rawFilter, numericColumns = []) {
   const base = createDefaultFilterRule();
