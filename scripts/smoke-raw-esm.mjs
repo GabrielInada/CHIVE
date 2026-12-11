@@ -253,33 +253,49 @@ async function click(cdp, sessionId, selector) {
 }
 
 /**
- * Resolve with the next download once Chrome reports it complete. The file
- * can exist on disk before Chrome finishes writing it, so its appearance is
- * not a completion signal. Needs `Browser.setDownloadBehavior` with
- * `allowAndName` and `eventsEnabled`, which saves each file under its guid.
+ * Run `trigger` and resolve with the download it starts, once Chrome reports
+ * it complete. The file can exist on disk before Chrome finishes writing it,
+ * so its appearance is not a completion signal. Needs
+ * `Browser.setDownloadBehavior` with `allowAndName` and `eventsEnabled`, which
+ * saves each file under its guid.
+ *
+ * The trigger and the download are awaited together, and a failure in either
+ * drops the listener and the timer, so no rejection outlives the step.
  */
-function nextDownload(cdp, workDir) {
-	return new Promise((resolve, reject) => {
+async function downloadFrom(cdp, workDir, trigger) {
+	let dispose;
+	const finished = new Promise((resolve, reject) => {
 		let suggestedName = null;
 		const timer = setTimeout(() => {
-			stop();
+			dispose();
 			reject(new Error('Timed out waiting for the download to finish'));
 		}, STEP_TIMEOUT_MS);
 		const stop = cdp.onEvent(({ method, params }) => {
 			if (method === 'Browser.downloadWillBegin') suggestedName = params.suggestedFilename;
 			if (method !== 'Browser.downloadProgress' || params.state === 'inProgress') return;
-			stop();
-			clearTimeout(timer);
+			dispose();
 			if (params.state === 'completed') resolve({ file: path.join(workDir, params.guid), suggestedName });
 			else reject(new Error(`Download ${params.state}`));
 		});
+		dispose = () => {
+			stop();
+			clearTimeout(timer);
+		};
 	});
+	try {
+		const [download] = await Promise.all([finished, trigger()]);
+		return download;
+	} catch (error) {
+		dispose();
+		throw error;
+	}
 }
 
 async function downloadPanelGeometry(cdp, page, workDir) {
-	const download = nextDownload(cdp, workDir);
-	await click(cdp, page, '#btn-export-panel');
-	const { file, suggestedName } = await download;
+	// Find the button first, so the download timer only counts the export.
+	const button = '#btn-export-panel';
+	await waitFor(cdp, page, `${button} to exist`, `Boolean(document.querySelector(${JSON.stringify(button)}))`);
+	const { file, suggestedName } = await downloadFrom(cdp, workDir, () => click(cdp, page, button));
 	if (suggestedName !== 'panel-layout.svg') throw new Error(`Expected panel-layout.svg, got ${suggestedName}`);
 	const markup = await readFile(file, 'utf8');
 	await rm(file);
