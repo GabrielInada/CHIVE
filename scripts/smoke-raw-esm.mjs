@@ -22,7 +22,7 @@ import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { setTimeout } from 'node:timers';
+import { clearTimeout, setTimeout } from 'node:timers';
 import { fileURLToPath, URL } from 'node:url';
 import { RUNTIME_FILE_SET } from './runtime-manifest.mjs';
 
@@ -163,7 +163,12 @@ function connect(wsUrl) {
 		socket.addEventListener('error', () => reject(new Error('DevTools socket failed.')), { once: true });
 	});
 
-	return { opened, send, onEvent: fn => listeners.add(fn), close: () => socket.close() };
+	const onEvent = fn => {
+		listeners.add(fn);
+		return () => listeners.delete(fn);
+	};
+
+	return { opened, send, onEvent, close: () => socket.close() };
 }
 
 // --- Problem capture ----------------------------------------------------------
@@ -247,11 +252,35 @@ async function click(cdp, sessionId, selector) {
 	await evaluate(cdp, sessionId, `document.querySelector(${JSON.stringify(selector)}).click()`);
 }
 
+/**
+ * Resolve with the next download once Chrome reports it complete. The file
+ * can exist on disk before Chrome finishes writing it, so its appearance is
+ * not a completion signal. Needs `Browser.setDownloadBehavior` with
+ * `allowAndName` and `eventsEnabled`, which saves each file under its guid.
+ */
+function nextDownload(cdp, workDir) {
+	return new Promise((resolve, reject) => {
+		let suggestedName = null;
+		const timer = setTimeout(() => {
+			stop();
+			reject(new Error('Timed out waiting for the download to finish'));
+		}, STEP_TIMEOUT_MS);
+		const stop = cdp.onEvent(({ method, params }) => {
+			if (method === 'Browser.downloadWillBegin') suggestedName = params.suggestedFilename;
+			if (method !== 'Browser.downloadProgress' || params.state === 'inProgress') return;
+			stop();
+			clearTimeout(timer);
+			if (params.state === 'completed') resolve({ file: path.join(workDir, params.guid), suggestedName });
+			else reject(new Error(`Download ${params.state}`));
+		});
+	});
+}
+
 async function downloadPanelGeometry(cdp, page, workDir) {
+	const download = nextDownload(cdp, workDir);
 	await click(cdp, page, '#btn-export-panel');
-	const file = path.join(workDir, 'panel-layout.svg');
-	const deadline = Date.now() + STEP_TIMEOUT_MS;
-	while (!existsSync(file) && Date.now() < deadline) await delay(100);
+	const { file, suggestedName } = await download;
+	if (suggestedName !== 'panel-layout.svg') throw new Error(`Expected panel-layout.svg, got ${suggestedName}`);
 	const markup = await readFile(file, 'utf8');
 	await rm(file);
 	return evaluate(cdp, page, `(() => {
@@ -371,7 +400,7 @@ async function run(cdp, page, origin, workDir, sessionNames) {
 			for (const slot of ['slot-1', 'slot-2', 'slot-3']) panel.assignChartToPanelBlockSlot(block, slot, chart);
 		})()`);
 		await waitFor(cdp, page, 'three chart slots', "document.querySelectorAll('.template-3col [data-panel-chart-id]').length === 3");
-		await cdp.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: workDir });
+		await cdp.send('Browser.setDownloadBehavior', { behavior: 'allowAndName', downloadPath: workDir, eventsEnabled: true });
 		let firstExport;
 		for (const [width, columns] of [[1366, 2], [600, 1], [1920, 3]]) {
 			await cdp.send('Emulation.setDeviceMetricsOverride', { width, height: 673, deviceScaleFactor: 1, mobile: false }, page);
