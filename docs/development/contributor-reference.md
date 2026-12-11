@@ -116,6 +116,17 @@ to `appState.js`, put it in `TRACKED_GETTERS` if it returns an object or array,
 or in `PRIMITIVE_GETTERS` in the rule's test if it returns a primitive; that
 test fails until the getter is classified.
 
+**The state fence backs the rule up at test time.**
+[`src/state/stateFence.js`](../../src/state/stateFence.js), turned on for every
+test file by `tests/setup/stateFence.js`, fingerprints the state when a facade
+call finishes and compares it when the next one starts, and once more at the end
+of each test. A test fails when state changed in between, whatever syntax did it,
+so the hand-offs the rule cannot follow are covered wherever tests exercise
+them. The message names the facade calls on either side of the change, not the
+line that made it. Outside tests the fence is inert and facades are not wrapped.
+A test that trips the fence on purpose must call `takeStateFenceViolations()`
+before it ends.
+
 **State-bus routing is a reviewed contract with drift coverage.** Callers of
 `emitStateChange` and `onStateChange` use `STATE_EVENTS.*`; the registry itself
 necessarily defines the string wire values, and tests may exercise literals.

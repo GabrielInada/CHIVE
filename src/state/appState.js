@@ -8,6 +8,7 @@ import { createDataStateFacade } from './dataStateFacade.js';
 import { createUiStateFacade } from './uiStateFacade.js';
 import { createPanelStateFacade } from './panelStateFacade.js';
 import { reconcilePlacementBlocks } from '../domain/panel/placements.js';
+import { createStateFence } from './stateFence.js';
 
 export { onStateChange, STATE_EVENTS };
 
@@ -120,9 +121,12 @@ export function sanitizeChartName(name) {
 	return String(name).slice(0, 100).trim();
 }
 
-const dataState = createDataStateFacade({ appState, emitStateChange });
-const uiState = createUiStateFacade({ appState, emitStateChange });
-const panelState = createPanelStateFacade({
+// Inert outside tests; see stateFence.js.
+const stateFence = createStateFence(appState);
+
+const dataState = stateFence.wrapFacade('data', createDataStateFacade({ appState, emitStateChange }));
+const uiState = stateFence.wrapFacade('ui', createUiStateFacade({ appState, emitStateChange }));
+const panelState = stateFence.wrapFacade('panel', createPanelStateFacade({
 	appState,
 	emitStateChange,
 	createPanelBlock,
@@ -132,7 +136,7 @@ const panelState = createPanelStateFacade({
 	panelBlockLimit: PANEL_BLOCK_LIMIT,
 	panelBlockMinHeight: PANEL_BLOCK_MIN_HEIGHT,
 	panelBlockMaxHeight: PANEL_BLOCK_MAX_HEIGHT,
-});
+}));
 
 /**
  * Read a deep clone of the entire state. Safe to mutate without affecting
@@ -527,6 +531,7 @@ export function getPreviewRows() {
  * @fires STATE_EVENTS.STATE_HYDRATED - Single emit per call.
  */
 export function applyStateSnapshot({ data, panel, ui } = {}) {
+	stateFence.check('applyStateSnapshot');
 	if (data && typeof data === 'object') {
 		const rawDatasets = Array.isArray(data.datasets) ? data.datasets : [];
 		// Defensive canonicalization: applyStateSnapshot is a public hydration escape
@@ -594,5 +599,8 @@ export function applyStateSnapshot({ data, panel, ui } = {}) {
 	}
 
 	appState.panel.blocks = reconcilePlacementBlocks(appState.panel.blocks, appState.panel.charts, appState.data.datasets);
+	// Accept the hydrated state before subscribers run, so their facade calls
+	// compare against it.
+	stateFence.record('applyStateSnapshot');
 	emitStateChange(STATE_EVENTS.STATE_HYDRATED);
 }
