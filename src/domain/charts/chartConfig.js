@@ -65,11 +65,52 @@ function withAllowedValues(block, allowedValues, defaultBlock) {
 }
 
 /**
+ * Merge a scatter block's nested `regression` settings onto their defaults,
+ * so a partial or malformed `regression` keeps the fields it lacks.
+ *
+ * @private
+ * @param {Object} block - A scatter block already merged onto its defaults.
+ * @param {Object} defaultBlock - The scatter default block.
+ * @returns {Object}
+ */
+function mergeScatterRegression(block, defaultBlock) {
+	return {
+		...block,
+		regression: { ...defaultBlock.regression, ...nonArrayObjectOrEmpty(block.regression) },
+	};
+}
+
+/**
+ * Force a bubble block's `nestingColumns` to a list.
+ *
+ * @private
+ * @param {Object} block - A bubble block already merged onto its defaults.
+ * @returns {Object}
+ */
+function withNestingColumnsList(block) {
+	return Array.isArray(block.nestingColumns) ? block : { ...block, nestingColumns: [] };
+}
+
+/**
+ * Per-type normalization that a shallow merge cannot express. Chart types
+ * not listed here need only the shallow merge. These steps fix the shape of
+ * current-version data; they are not migrations.
+ *
+ * @private
+ * @type {Readonly<Partial<Record<import('../../types.js').ChartTypeKey, (block: Object, defaultBlock: Object) => Object>>>}
+ */
+const BLOCK_NORMALIZERS = Object.freeze({
+	scatter: mergeScatterRegression,
+	bubble: withNestingColumnsList,
+});
+
+/**
  * Deep-merge `chartConfig` onto the defaults. User-set fields always
- * win; missing fields fall back to defaults. The merge is per-chart-type
- * (each `bar`, `scatter`, … block is independently shallow-merged), with
- * one nested case (`scatter.regression`) handled explicitly, and bubble's
- * `nestingColumns` forced to an array.
+ * win; missing fields fall back to defaults. The merge runs once per chart
+ * definition: each `bar`, `scatter`, … block is shallow-merged onto its
+ * defaults, and a malformed block falls back to them. A few types then need
+ * a named normalization step (`scatter.regression` merged as a nested block,
+ * bubble's `nestingColumns` forced to a list).
  *
  * Older saved shapes are not recognized here: loading migrates them by their
  * version stamp first, in `chartConfigMigrations.js`.
@@ -92,57 +133,20 @@ export function mergeChartConfigWithDefaults(chartConfig) {
 	// guard runs per chart block below, so a malformed block also falls back to
 	// defaults wherever this function is called (canonicalization, Panel rehydration).
 	const config = nonArrayObjectOrEmpty(chartConfig);
-	const scatterConfig = nonArrayObjectOrEmpty(config.scatter);
 
+	// Key order comes from spreading `defaults` first; the loop below only
+	// reassigns keys that already exist, so it does not reorder them.
 	const merged = {
 		...defaults,
 		...config,
 		globalFilter: pickGlobalFilter(config),
-		bar: {
-			...defaults.bar,
-			...nonArrayObjectOrEmpty(config.bar),
-		},
-		scatter: {
-			...defaults.scatter,
-			...scatterConfig,
-			regression: {
-				...defaults.scatter.regression,
-				...nonArrayObjectOrEmpty(scatterConfig.regression),
-			},
-		},
-		network: {
-			...defaults.network,
-			...nonArrayObjectOrEmpty(config.network),
-		},
-		pie: {
-			...defaults.pie,
-			...nonArrayObjectOrEmpty(config.pie),
-		},
-		treemap: {
-			...defaults.treemap,
-			...nonArrayObjectOrEmpty(config.treemap),
-		},
-		bubble: (() => {
-			const merged = { ...defaults.bubble, ...nonArrayObjectOrEmpty(config.bubble) };
-			if (!Array.isArray(merged.nestingColumns)) merged.nestingColumns = [];
-			return merged;
-		})(),
-		line: {
-			...defaults.line,
-			...nonArrayObjectOrEmpty(config.line),
-		},
-		tin: {
-			...defaults.tin,
-			...nonArrayObjectOrEmpty(config.tin),
-		},
-		scatter3d: {
-			...defaults.scatter3d,
-			...nonArrayObjectOrEmpty(config.scatter3d),
-		},
 	};
 
 	for (const { key, allowedValues } of Object.values(CHART_DEFINITIONS)) {
-		merged[key] = withAllowedValues(merged[key], allowedValues, defaults[key]);
+		const block = { ...defaults[key], ...nonArrayObjectOrEmpty(config[key]) };
+		const normalizeBlock = BLOCK_NORMALIZERS[key];
+		const normalized = normalizeBlock ? normalizeBlock(block, defaults[key]) : block;
+		merged[key] = withAllowedValues(normalized, allowedValues, defaults[key]);
 	}
 	return merged;
 }
