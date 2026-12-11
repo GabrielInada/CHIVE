@@ -1,3 +1,4 @@
+// @ts-check
 import { applyGlobalFilterRules, resolveGlobalFilterForColumns } from './globalFilter.js';
 
 /**

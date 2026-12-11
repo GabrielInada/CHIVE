@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * Static workspace DOM contracts derived from the per-chart definitions.
  */

@@ -1,3 +1,5 @@
+/** @typedef {import('../../../types.js').ColumnSpec} ColumnSpec */
+
 /**
  * Column-controls strip view. Renders the action buttons (All / Clear /
  * Only numeric / Only text) plus the per-column checkboxes.
@@ -8,7 +10,7 @@
  * @param {Object} args
  * @param {HTMLElement} args.actionsContainer - Container for the action buttons.
  * @param {HTMLElement} args.columnsList - Container for the per-column checkboxes.
- * @param {Array<{ name: string, type: string }>} args.columns
+ * @param {ColumnSpec[]} args.columns
  * @param {Set<string>} args.selectedNames - Names of currently selected columns.
  * @param {'all' | 'numeric' | 'text' | null} args.activeFilter - Drives the "active" highlight on the action buttons.
  * @param {string[]} args.columnNames - All column names.

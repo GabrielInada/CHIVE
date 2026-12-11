@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * CHIVE single-rule filter primitives.
  *
@@ -47,7 +48,7 @@ export function getNumericFilterDomain(rows, column) {
  * normalization fallback, go
  * through this so the shape stays canonical.
  *
- * @returns {GlobalFilterRule & { exclude: string[], search: string, value: string, min: string, max: string }} Default rule with no column selected.
+ * @returns {Omit<GlobalFilterRule, 'min' | 'max'> & { exclude: string[], search: string, value: string, min: string, max: string }} Default rule with no column selected. `min` and `max` hold the raw input text, not numbers.
  */
 export function createDefaultFilterRule() {
   return {

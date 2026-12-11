@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * 3D scatter identity, rendering constants, static metadata, and fresh config.
  */

@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * Chart presentation catalog.
  *

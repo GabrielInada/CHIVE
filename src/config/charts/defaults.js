@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * CHIVE per-dataset chart configuration defaults.
  *
@@ -24,10 +25,11 @@ import { CHART_DEFINITIONS } from './definitions.js';
  * @returns {ChartConfig}
  */
 export function createDefaultChartConfig() {
-	const config = {
+	// The loop below fills in every chart block the type lists.
+	const config = /** @type {ChartConfig} */ ({
 		activeTab: 'preview',
 		globalFilter: createEmptyGlobalFilter(),
-	};
+	});
 
 	for (const definition of Object.values(CHART_DEFINITIONS)) {
 		config[definition.key] = definition.createDefaultConfig();
