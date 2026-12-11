@@ -1,10 +1,7 @@
 // @vitest-environment jsdom
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import {
-	__setPersistWorkerFactoryForTesting,
-	createWorkerBackend,
-} from '../../../../src/services/persistence/backends/workerBackend.js';
+import { createWorkerBackend } from '../../../../src/services/persistence/backends/workerBackend.js';
 import { attachRealHandler, MockWorker, nextDb, snap } from './workerBackend.testSupport.js';
 
 /** A worker that acknowledges every request on the next microtask. */
@@ -25,7 +22,6 @@ function stubFallback() {
 }
 
 afterEach(() => {
-	__setPersistWorkerFactoryForTesting(null);
 	vi.unstubAllGlobals();
 	vi.restoreAllMocks();
 });
