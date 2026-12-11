@@ -103,9 +103,10 @@ not added there (`getPersistenceStateView` is the precedent).
 
 **The browser entrypoint boundary is enforced by lint.** `src/entries/*.js`
 import only from `src/app/` (and not from each other). Put initialization order in
-`app/applicationInitializer.js`, render scheduling in
-`app/renderCoordinator.js`, and debug-surface construction in
-`app/debugApi.js`; do not wire features or services back into the entrypoint.
+`app/applicationInitializer.js`, render composition in
+`app/renderCoordinator.js`, frame batching in `app/renderScheduler.js`, and
+debug-surface construction in `app/debugApi.js`; do not wire features or
+services back into the entrypoint.
 
 **Mutation of facade getter returns is blocked outside `src/state/`.** The
 local `chive/no-facade-getter-mutation` rule

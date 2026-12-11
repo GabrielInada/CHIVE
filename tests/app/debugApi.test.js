@@ -13,7 +13,7 @@ const mocks = vi.hoisted(() => ({
 	getLoadedDatasets: vi.fn(),
 	runFullRefreshNow: vi.fn(),
 	setActiveDatasetColumnSelection: vi.fn(),
-	updateDatasetConfig: vi.fn(),
+	updateActiveDatasetConfig: vi.fn(),
 	showFeedback: vi.fn(),
 	showError: vi.fn(),
 }));
@@ -21,6 +21,8 @@ const mocks = vi.hoisted(() => ({
 vi.mock('../../src/state/appState.js', () => ({
 	getState: mocks.getState,
 	getActiveDataset: mocks.getActiveDataset,
+	setActiveDatasetColumnSelection: mocks.setActiveDatasetColumnSelection,
+	updateActiveDatasetConfig: mocks.updateActiveDatasetConfig,
 }));
 
 vi.mock('../../src/state/stateEvents.js', async importOriginal => ({
@@ -41,8 +43,6 @@ vi.mock('../../src/features/datasetWorkspace/datasetController.js', () => ({
 
 vi.mock('../../src/app/renderCoordinator.js', () => ({
 	runFullRefreshNow: mocks.runFullRefreshNow,
-	setActiveDatasetColumnSelection: mocks.setActiveDatasetColumnSelection,
-	updateDatasetConfig: mocks.updateDatasetConfig,
 }));
 
 vi.mock('../../src/ui/feedback.js', () => ({
@@ -68,7 +68,7 @@ describe('debugApi', () => {
 			getActiveDataset: mocks.getActiveDataset,
 			getLoadedDatasets: mocks.getLoadedDatasets,
 			setActiveDatasetColumnSelection: mocks.setActiveDatasetColumnSelection,
-			updateDatasetConfig: mocks.updateDatasetConfig,
+			updateDatasetConfig: mocks.updateActiveDatasetConfig,
 			switchTab: expect.any(Function),
 			refreshView: mocks.runFullRefreshNow,
 			showFeedback: mocks.showFeedback,
@@ -85,7 +85,7 @@ describe('debugApi', () => {
 		});
 
 		api.switchTab('charts');
-		expect(mocks.updateDatasetConfig).toHaveBeenCalledWith({ activeTab: 'charts' });
+		expect(mocks.updateActiveDatasetConfig).toHaveBeenCalledWith({ activeTab: 'charts' });
 
 		const early = {};
 		window.chiveDebug = early;
