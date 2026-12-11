@@ -287,6 +287,17 @@ describe('chartConfig', () => {
 				expect(result.scatter.regression).toEqual(defaults.scatter.regression);
 				expect(result.pie).toEqual(defaults.pie);
 			});
+
+			it.each(CHART_TYPE_KEYS)('fills a partial %s block from its defaults', (type) => {
+				const result = mergeChartConfigWithDefaults({ [type]: { enabled: true } });
+				expect(result[type]).toEqual({ ...defaults[type], enabled: true });
+			});
+
+			it.each(CHART_TYPE_KEYS)('falls back to defaults for a malformed %s block', (type) => {
+				for (const block of ['bad', ['bad'], 7, null]) {
+					expect(mergeChartConfigWithDefaults({ [type]: block })[type]).toEqual(defaults[type]);
+				}
+			});
 		});
 	});
 });
