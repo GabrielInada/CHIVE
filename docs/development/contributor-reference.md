@@ -116,6 +116,21 @@ to `appState.js`, put it in `TRACKED_GETTERS` if it returns an object or array,
 or in `PRIMITIVE_GETTERS` in the rule's test if it returns a primitive; that
 test fails until the getter is classified.
 
+**The state fence backs the rule up at test time.**
+[`src/state/stateFence.js`](../../src/state/stateFence.js), turned on for every
+test file by `tests/setup/stateFence.js`, fingerprints the state when a
+sanctioned write finishes and compares it at the next checkpoint: the start of a
+facade call, `getState` or `getPersistenceStateView`, the return of an event's
+subscribers, and the end of each test. Subscribers run inside the write that
+dispatched them, but they are checked on their own. The fingerprint includes the
+identity of dataset rows and chart and placement snapshots, because persistence
+deduplicates those by reference. A test fails when state changed in between,
+whatever syntax did it, so the hand-offs the rule cannot follow are covered
+wherever tests exercise them. The message names the checkpoints on either side
+of the change, not the line that made it. Outside tests the fence is inert and facades are not wrapped.
+A test that trips the fence on purpose must call `takeStateFenceViolations()`
+before it ends.
+
 **State-bus routing is a reviewed contract with drift coverage.** Callers of
 `emitStateChange` and `onStateChange` use `STATE_EVENTS.*`; the registry itself
 necessarily defines the string wire values, and tests may exercise literals.
