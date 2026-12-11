@@ -45,6 +45,21 @@ JSDoc rules:
   typedefs; always import from `src/types.js` directly. The path is relative
   to the consuming file, and `tests/lint/importPaths.test.js` fails when a
   move leaves one pointing at a missing file.
+- **Type checking is opt-in per file.** `npm run typecheck` runs TypeScript
+  over [`jsconfig.json`](../../jsconfig.json) in non-strict mode and reports
+  errors only in files whose first line is `// @ts-check`. VS Code reads the
+  same config, so the editor shows the same errors in those files. Today that
+  covers `src/config/`, `src/data/`, `src/domain/charts/`,
+  `src/domain/filters/`, `src/domain/panel/`, `src/features/settings/`,
+  the files directly in `src/charts/`, and `src/types.js`. A new file in one of
+  those folders starts with `// @ts-check`; any other file gets it once it type
+  checks clean. Imports resolve with `NodeNext`, which needs the explicit
+  `.js` extension, as the browser does. A typedef is only verified where a
+  checked file uses it, so opting in a file is also what protects the
+  typedefs it reads. The direction
+  is to turn `checkJs` on for all of `src/` once most files pass, marking the
+  few that still fail with `// @ts-nocheck`. The check runs only in
+  development and CI; production still serves `src/` unbuilt.
 - **Mutable vs cloned returns:** functions that return a live state reference
   must say `"Live reference, do not mutate."` in the `@returns` description.
   Cloned returns say `"Deep clone."` Mutating a getter return bypasses the
@@ -62,8 +77,6 @@ JSDoc rules:
   live in [Architecture reference](architecture-reference.md). Mutation helpers
   under `src/state/panel/` are `@internal` and must not be imported from
   outside `panelStateFacade.js`.
-- **`@ts-check` is not enabled**, by choice. JSDoc here is documentation only;
-  editors can use it for hover/intellisense without type validation.
 - **No HTML site generation:** no typedoc or jsdoc CLI. Hover and source reading
   are the deliverable.
 
@@ -146,8 +159,8 @@ detach without worrying about the emission in flight; the exact contract is in
 **CI runs the full local check on every push and PR** through
 `.github/workflows/lint-and-test.yml`, targeting `main` and `develop`.
 
-CI runs `npm run check`, which executes JavaScript lint, CSS lint, tests, and
-the production build. The tests run with coverage, and the run fails when
+CI runs `npm run check`, which executes JavaScript lint, CSS lint, the JSDoc
+type check, tests, and the production build. The tests run with coverage, and the run fails when
 statement, branch, function, or line coverage drops below the floors in
 `vitest.config.js`. A coverage run over a subset of tests fails those floors,
 so scope ad hoc runs with plain `npx vitest run <path>`. The CSS lint step is owned by

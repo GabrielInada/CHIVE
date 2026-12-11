@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * Hardcoded preview SVG markup for each chart type. Each value is a
  * template-literal string of SVG markup, sized to fit the picker dialog's

@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * Configuration for internationalization (i18n) and localization.
  */

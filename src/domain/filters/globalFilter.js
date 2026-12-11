@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * CHIVE dataset-wide global filter.
  *

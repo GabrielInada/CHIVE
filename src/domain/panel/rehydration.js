@@ -1,3 +1,4 @@
+// @ts-check
 import { mergeChartConfigWithDefaults } from '../charts/chartConfig.js';
 
 /**

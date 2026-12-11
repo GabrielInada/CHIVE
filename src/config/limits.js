@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * Confirmation thresholds for large inputs and bounds for preview row counts.
  * Users may approve inputs above the warning thresholds.

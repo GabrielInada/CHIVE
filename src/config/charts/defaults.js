@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * CHIVE per-dataset chart configuration defaults.
  *
@@ -7,6 +8,7 @@
  * `src/domain/charts/chartConfig.js`.
  *
  * @typedef {import('../../types.js').ChartConfig} ChartConfig
+ * @typedef {import('../../types.js').ChartTypeKey} ChartTypeKey
  */
 
 import { createEmptyGlobalFilter } from '../../domain/filters/globalFilter.js';
@@ -24,14 +26,17 @@ import { CHART_DEFINITIONS } from './definitions.js';
  * @returns {ChartConfig}
  */
 export function createDefaultChartConfig() {
-	const config = {
+	/** @type {Omit<ChartConfig, ChartTypeKey>} */
+	const fixed = {
 		activeTab: 'preview',
 		globalFilter: createEmptyGlobalFilter(),
 	};
-
+	// The loop fills in one block per chart definition, which the type
+	// checker cannot follow, so only the chart blocks are asserted.
+	const blocks = /** @type {Pick<ChartConfig, ChartTypeKey>} */ ({});
 	for (const definition of Object.values(CHART_DEFINITIONS)) {
-		config[definition.key] = definition.createDefaultConfig();
+		blocks[definition.key] = definition.createDefaultConfig();
 	}
 
-	return config;
+	return { ...fixed, ...blocks };
 }
