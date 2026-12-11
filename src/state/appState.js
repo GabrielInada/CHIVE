@@ -121,14 +121,39 @@ export function sanitizeChartName(name) {
 	return String(name).slice(0, 100).trim();
 }
 
-// Inert outside tests; see stateFence.js.
-const stateFence = createStateFence(appState);
+/**
+ * The arrays persistence deduplicates by reference: dataset rows and the chart
+ * and placement snapshots. The state fence fingerprints their identity, so an
+ * equal copy swapped in outside a facade still counts as a write.
+ *
+ * @private
+ * @returns {unknown[]}
+ */
+function listPayloadArrays() {
+	const payloads = [];
+	for (const dataset of asArray(appState.data.datasets)) payloads.push(dataset?.rows);
+	for (const chart of asArray(appState.panel.charts)) payloads.push(chart?.dataSnapshot, chart?.columnsSnapshot);
+	for (const block of asArray(appState.panel.blocks)) {
+		const placements = block?.placements && typeof block.placements === 'object' ? block.placements : {};
+		for (const placement of Object.values(placements)) payloads.push(placement?.dataSnapshot, placement?.columnsSnapshot);
+	}
+	return payloads;
+}
 
-const dataState = stateFence.wrapFacade('data', createDataStateFacade({ appState, emitStateChange }));
-const uiState = stateFence.wrapFacade('ui', createUiStateFacade({ appState, emitStateChange }));
+/** @private */
+function asArray(value) {
+	return Array.isArray(value) ? value : [];
+}
+
+// Inert outside tests; see stateFence.js.
+const stateFence = createStateFence(appState, { listPayloads: listPayloadArrays });
+const fencedEmitStateChange = stateFence.wrapEmit(emitStateChange);
+
+const dataState = stateFence.wrapFacade('data', createDataStateFacade({ appState, emitStateChange: fencedEmitStateChange }));
+const uiState = stateFence.wrapFacade('ui', createUiStateFacade({ appState, emitStateChange: fencedEmitStateChange }));
 const panelState = stateFence.wrapFacade('panel', createPanelStateFacade({
 	appState,
-	emitStateChange,
+	emitStateChange: fencedEmitStateChange,
 	createPanelBlock,
 	ensureDefaultPanelBlock,
 	syncPanelLayout,
@@ -146,6 +171,7 @@ const panelState = stateFence.wrapFacade('panel', createPanelStateFacade({
  * @returns {AppState} Deep clone.
  */
 export function getState() {
+	stateFence.check('getState');
 	return JSON.parse(JSON.stringify(appState));
 }
 
@@ -167,6 +193,7 @@ export function getState() {
  * @returns {AppState} Live-reference view. Do not mutate.
  */
 export function getPersistenceStateView() {
+	stateFence.check('getPersistenceStateView');
 	return {
 		data: {
 			datasets: appState.data.datasets,
@@ -530,8 +557,26 @@ export function getPreviewRows() {
  * @param {Partial<AppState>} [snapshot={}]
  * @fires STATE_EVENTS.STATE_HYDRATED - Single emit per call.
  */
-export function applyStateSnapshot({ data, panel, ui } = {}) {
+export function applyStateSnapshot(snapshot = {}) {
 	stateFence.check('applyStateSnapshot');
+	try {
+		writeStateSnapshot(snapshot);
+	} finally {
+		// Accept whatever was written, even when hydration throws partway, so
+		// subscribers and later calls compare against the hydrated state.
+		stateFence.record('applyStateSnapshot');
+	}
+	emitStateChange(STATE_EVENTS.STATE_HYDRATED);
+	stateFence.check(`the ${STATE_EVENTS.STATE_HYDRATED} subscribers returned`);
+}
+
+/**
+ * The writes behind {@link applyStateSnapshot}, without the event.
+ *
+ * @private
+ * @param {Partial<AppState>} snapshot
+ */
+function writeStateSnapshot({ data, panel, ui } = {}) {
 	if (data && typeof data === 'object') {
 		const rawDatasets = Array.isArray(data.datasets) ? data.datasets : [];
 		// Defensive canonicalization: applyStateSnapshot is a public hydration escape
@@ -599,8 +644,4 @@ export function applyStateSnapshot({ data, panel, ui } = {}) {
 	}
 
 	appState.panel.blocks = reconcilePlacementBlocks(appState.panel.blocks, appState.panel.charts, appState.data.datasets);
-	// Accept the hydrated state before subscribers run, so their facade calls
-	// compare against it.
-	stateFence.record('applyStateSnapshot');
-	emitStateChange(STATE_EVENTS.STATE_HYDRATED);
 }
