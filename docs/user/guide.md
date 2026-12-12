@@ -174,7 +174,11 @@ touch movement scrolls the page, while horizontal dragging rotates the plot.
 
 CHIVE auto-saves browser work and can also transfer project files manually.
 
-- Auto-save keeps work in browser storage for the current origin.
+- Auto-save keeps work in browser storage for the current origin. Browser work
+  saved by a newer version of CHIVE still opens in an older version, but that
+  version does not auto-save over it, so settings it does not offer stay
+  intact. Update CHIVE to keep working on it, or import a project or clear
+  stored data to start over.
 - Full project export downloads a `.chive.sqlite3` file containing datasets,
   chart snapshots, and panel layout.
 - Work-only export downloads the same project format without dataset rows or

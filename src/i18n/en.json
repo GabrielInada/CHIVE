@@ -532,6 +532,7 @@
 
 	"chive-error-internal": "An internal application error occurred.",
 	"chive-save-failed": "Unable to save this project right now.",
+	"chive-save-blocked-newer-project": "This project was saved by a newer version of CHIVE. Changes made here are not saved, so its settings stay intact. Update CHIVE to keep working on it.",
 	"chive-load-failed": "Saved work could not be restored. CHIVE started with an empty workspace.",
 	"chive-save-failed-quota": "Unable to save. Browser storage quota is full.",
 	"chive-save-failed-dataset-too-large": "Unable to save this project: the dataset \"$1\" is too large to save in this browser. Changes are not being saved; remove the dataset to save again.",

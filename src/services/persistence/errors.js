@@ -44,6 +44,12 @@ export function namedError(name, message) {
 	return error;
 }
 
+/**
+ * @internal Name of the error a save gets while the stored browser project
+ * was saved by a newer CHIVE.
+ */
+export const NEWER_STORED_PROJECT_ERROR_NAME = 'NewerStoredProjectError';
+
 /** @internal Name of the error raised when a payload cannot be held in one string. */
 export const PAYLOAD_TOO_LARGE_ERROR_NAME = 'PayloadTooLargeError';
 
@@ -112,12 +118,14 @@ function isQuotaError(error) {
 /**
  * Translation key for a save failure. A dataset or saved chart too large to
  * save gets its own message, which takes its name from
- * {@link getPersistenceErrorMessageParams}.
+ * {@link getPersistenceErrorMessageParams}. A save refused because the stored
+ * project is from a newer CHIVE gets its own message too.
  *
  * @param {Error | null | undefined} error
  * @returns {string}
  */
 export function getPersistenceErrorMessageKey(error) {
+	if (error?.name === NEWER_STORED_PROJECT_ERROR_NAME) return 'chive-save-blocked-newer-project';
 	const owner = tooLargeOwnerOf(error);
 	if (owner) return TOO_LARGE_MESSAGE_KEYS[owner.kind];
 	return isQuotaError(error) ? 'chive-save-failed-quota' : 'chive-save-failed';
