@@ -483,9 +483,14 @@ If the SQLite read throws, `hydrateState` reports the error and returns before
 legacy migration or UI-pref hydration. If IndexedDB is unavailable, the
 application initializer does not call `hydrateState`, so UI-pref hydration is
 also skipped in that boot path. A project whose `chart_config_version` is
-newer than the build is still restored, with a console warning: refusing it
-here would leave autosave free to overwrite it. These are current behaviors,
-not storage guarantees.
+newer than the build is still restored, with a console warning, and
+`hydrateState` calls its `onNewerProject` hook, which the initializer shows as
+a persistent notice. Refusing the restore would not protect the project:
+autosave would write the empty workspace over it. Instead `persistState`
+refuses every save from then on, so settings that fell back to defaults are
+never written back, and each refused save reports the same notice. A project
+import or a successful clear replaces the project on purpose and lifts the
+guard. These are current behaviors, not storage guarantees.
 
 Autosave subscribes after hydration. Project events mark a revision dirty and
 schedule a two-second debounced whole-image save. A call while a save is active
@@ -528,8 +533,9 @@ import requires both `format = chive-project` and `schema_version = 1`; either
 missing key or any mismatched value rejects the file. Import then rejects
 work-only content and a `chart_config_version` newer than the build, whose
 unknown settings would otherwise fall back to defaults, normalizes the
-snapshot, persists it as the browser's
-current project, and only afterward replaces in-memory data/panel state.
+snapshot, persists it as the browser's current project (writing past the
+newer-project save guard above), and only afterward replaces in-memory
+data/panel state.
 Locale and browser settings are not project data.
 
 When a legacy project is successfully migrated, its old database is

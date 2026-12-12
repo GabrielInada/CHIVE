@@ -532,6 +532,7 @@
 
 	"chive-error-internal": "Ocorreu um erro interno na aplicação.",
 	"chive-save-failed": "Não foi possível salvar este projeto agora.",
+	"chive-save-blocked-newer-project": "Este projeto foi salvo por uma versão mais nova do CHIVE. As alterações feitas aqui não são salvas, para manter as configurações dele intactas. Atualize o CHIVE para continuar trabalhando nele.",
 	"chive-load-failed": "Não foi possível restaurar o trabalho salvo. O CHIVE iniciou com um espaço de trabalho vazio.",
 	"chive-save-failed-quota": "Não foi possível salvar. O limite de armazenamento do navegador foi atingido.",
 	"chive-save-failed-dataset-too-large": "Não foi possível salvar este projeto: o dataset \"$1\" é grande demais para ser salvo neste navegador. As alterações não estão sendo salvas; remova o dataset para voltar a salvar.",

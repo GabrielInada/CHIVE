@@ -23,7 +23,10 @@ import { calculateCategoricalStatistics } from '../../src/domain/datasets/statis
 import { mergePanelSnapshotConfigsWithDefaults } from '../../src/domain/panel/rehydration.js';
 import { mergeChartConfigWithDefaults } from '../../src/domain/charts/chartConfig.js';
 import { CHART_CONFIG_VERSION } from '../../src/domain/charts/chartConfigMigrations.js';
-import { getProjectImportErrorMessageKey } from '../../src/services/persistence/errors.js';
+import {
+	getPersistenceErrorMessageKey,
+	getProjectImportErrorMessageKey,
+} from '../../src/services/persistence/errors.js';
 
 describe('persistence', () => {
 	beforeEach(async () => {
@@ -307,6 +310,71 @@ describe('persistence', () => {
 
 			expect(applyStateSnapshot.mock.calls[0][0].data.datasets[0].chartConfig.bar.sort).toBe('value-desc');
 			expect(warnings).toContain('saved by a newer CHIVE');
+		});
+
+		describe('a restored browser project from a newer CHIVE', () => {
+			let backend;
+
+			async function restoreNewerProject(hooks = {}) {
+				const exported = await exportProject(sortSnapshot('value-desc'));
+				const newer = await withProjectMeta(exported.bytes, 'chart_config_version', CHART_CONFIG_VERSION + 1);
+				backend = makeBackend({ dbName: 'chive-newer-guard' });
+				configurePersistenceBackend(backend);
+				await writeProjectBytes('chive-newer-guard', newer);
+				const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+				try {
+					await hydrateState({ applyStateSnapshot: vi.fn(), ...hooks });
+				} finally {
+					warn.mockRestore();
+				}
+			}
+
+			async function storedChartConfigVersion() {
+				return Number((await backend.hydrate()).chartConfigVersion);
+			}
+
+			it('tells the caller once that changes will not be saved', async () => {
+				const onNewerProject = vi.fn();
+
+				await restoreNewerProject({ onNewerProject });
+
+				expect(onNewerProject).toHaveBeenCalledTimes(1);
+				expect(getPersistenceErrorMessageKey(onNewerProject.mock.calls[0][0]))
+					.toBe('chive-save-blocked-newer-project');
+			});
+
+			it('refuses a save, so the newer project stays stored', async () => {
+				await restoreNewerProject();
+				const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+				let result;
+				try {
+					result = await persistState(sortSnapshot('value-asc'));
+				} finally {
+					warn.mockRestore();
+				}
+
+				expect(result.ok).toBe(false);
+				expect(getPersistenceErrorMessageKey(result.error)).toBe('chive-save-blocked-newer-project');
+				expect(await storedChartConfigVersion()).toBe(CHART_CONFIG_VERSION + 1);
+			});
+
+			it('saves again once a project file replaces it', async () => {
+				await restoreNewerProject();
+				const current = await exportProject(sortSnapshot('value-asc'));
+
+				expect((await importProjectBytes(current.bytes, { applyStateSnapshot: vi.fn() })).ok).toBe(true);
+				expect((await persistState(sortSnapshot('value-asc'))).ok).toBe(true);
+				expect(await storedChartConfigVersion()).toBe(CHART_CONFIG_VERSION);
+			});
+
+			it('saves again once stored data is cleared', async () => {
+				await restoreNewerProject();
+
+				expect((await clearPersistedState()).ok).toBe(true);
+				expect((await persistState(sortSnapshot('value-asc'))).ok).toBe(true);
+				expect(await storedChartConfigVersion()).toBe(CHART_CONFIG_VERSION);
+			});
 		});
 	});
 

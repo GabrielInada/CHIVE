@@ -531,6 +531,7 @@
 
 	"chive-error-internal": "Fallback error message for unexpected internal application failures.",
 	"chive-save-failed": "Error toast shown when a project auto-save fails.",
+	"chive-save-blocked-newer-project": "Persistent error shown when the browser project was saved by a newer CHIVE. Auto-save is refused so this older build cannot replace settings it does not offer. Shown at startup, and again when a refused save finds the notice closed.",
 	"chive-load-failed": "Persistent error shown when saved work cannot be restored and CHIVE continues with an empty workspace.",
 	"chive-save-failed-quota": "Error toast shown when saving fails because browser storage quota is full.",
 	"chive-save-failed-dataset-too-large": "Error notice shown when autosave fails because one dataset's rows are too large to serialize in this browser (the engine's maximum string length). Every later save fails too until the dataset is removed. $1 = dataset name.",
