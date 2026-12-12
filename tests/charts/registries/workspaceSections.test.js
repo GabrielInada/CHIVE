@@ -8,6 +8,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { timerFlush } from '../../../vendor/d3/d3.js';
 import en from '../../../src/i18n/en.json';
 import { CHART_DEFINITIONS, CHART_TYPE_KEYS } from '../../../src/config/charts/definitions.js';
 import { renderWorkspaceChart } from '../../../src/charts/registries/workspace.js';
@@ -87,7 +88,7 @@ beforeEach(() => {
 
 afterEach(() => {
 	hideChartTooltip();
-	document.getElementById(CHART_CONTAINERS.network)?.__chive_network_simulation__?.stop();
+	clearChartContainer(document.getElementById(CHART_CONTAINERS.network));
 });
 
 describe('the Visualizations section of each chart', () => {
@@ -109,6 +110,29 @@ describe('the Visualizations section of each chart', () => {
 		expect(block.hidden).toBe(true);
 		expect(container.childElementCount).toBe(0);
 		expect(dispose).toHaveBeenCalledTimes(1);
+	});
+
+	it.each([
+		['disabling the chart', { enabled: false }, rows],
+		['showing an empty state', {}, []],
+	])('%s stops the network simulation and releases it', (_reason, overrides, nextRows) => {
+		const { container } = mount('network');
+		render('network', configFor('network'));
+		const simulation = container.__chive_network_simulation__;
+		const tick = vi.fn();
+		simulation.on('tick.test', tick);
+		timerFlush();
+		expect(tick).toHaveBeenCalledOnce();
+		tick.mockClear();
+
+		render('network', configFor('network', overrides), { rows: nextRows });
+		timerFlush();
+
+		expect(container.querySelector('svg')).toBeNull();
+		expect(tick).not.toHaveBeenCalled();
+		expect(simulation.on('tick')).toBeUndefined();
+		expect(container.__chive_network_simulation__).toBeNull();
+		expect(container[CHART_DISPOSE_HOOK]).toBeUndefined();
 	});
 
 	it.each(CHART_TYPE_KEYS)('%s: an enabled chart shows its block at the stored height and draws', async type => {

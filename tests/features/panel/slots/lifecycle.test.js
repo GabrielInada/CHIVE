@@ -17,8 +17,6 @@ vi.mock('../../../../src/charts/shared/tooltip/tooltip.js', () => tooltipMock);
 import { mountSlot, teardownSlot, teardownAllSlots, renderSlotForExport, updateSlotSnapshot } from '../../../../src/features/panel/slots/lifecycle.js';
 import { CHART_DISPOSE_HOOK } from '../../../../src/charts/shared/containerLifecycle.js';
 
-const SIMULATION_KEY = '__chive_network_simulation__';
-
 class FakeResizeObserver {
 	constructor(cb) {
 		this.cb = cb;
@@ -97,10 +95,8 @@ describe('panel slot lifecycle', () => {
 		expect(FakeResizeObserver.instances[0].observed).toContain(container);
 	});
 
-	it('teardownSlot disconnects the observer, stops the network simulation, and clears innerHTML', () => {
+	it('teardownSlot disconnects the observer and empties the container', () => {
 		const container = document.createElement('div');
-		const stop = vi.fn();
-		container[SIMULATION_KEY] = { stop };
 		const snapshot = { id: 1, type: 'network', config: {}, dataSnapshot: [], columnsSnapshot: [] };
 
 		mountSlot(container, snapshot);
@@ -110,8 +106,6 @@ describe('panel slot lifecycle', () => {
 		teardownSlot(container);
 
 		expect(observer.disconnected).toBe(true);
-		expect(stop).toHaveBeenCalled();
-		expect(container[SIMULATION_KEY]).toBeNull();
 		expect(container.innerHTML).toBe('');
 	});
 
@@ -133,17 +127,17 @@ describe('panel slot lifecycle', () => {
 		root.appendChild(a);
 		root.appendChild(b);
 
-		const stopA = vi.fn();
-		const stopB = vi.fn();
-		a[SIMULATION_KEY] = { stop: stopA };
-		b[SIMULATION_KEY] = { stop: stopB };
 		mountSlot(a, { id: 1, type: 'bar' });
 		mountSlot(b, { id: 2, type: 'bar' });
+		const disposeA = vi.fn();
+		const disposeB = vi.fn();
+		a[CHART_DISPOSE_HOOK] = disposeA;
+		b[CHART_DISPOSE_HOOK] = disposeB;
 
 		teardownAllSlots(root);
 
-		expect(stopA).toHaveBeenCalled();
-		expect(stopB).toHaveBeenCalled();
+		expect(disposeA).toHaveBeenCalledOnce();
+		expect(disposeB).toHaveBeenCalledOnce();
 		expect(FakeResizeObserver.instances.every(o => o.disconnected)).toBe(true);
 	});
 
@@ -319,14 +313,11 @@ describe('panel slot lifecycle', () => {
 		const original = { id: 1, type: 'network', config: {}, dataSnapshot: [{ x: 1 }], columnsSnapshot: [] };
 		mountSlot(container, original);
 		const dispose = vi.fn();
-		const stop = vi.fn();
 		container[CHART_DISPOSE_HOOK] = dispose;
-		container[SIMULATION_KEY] = { stop };
 		const next = { ...original, dataSnapshot: [] };
 		updateSlotSnapshot(container, next);
 		flushFrames();
 		expect(dispose).toHaveBeenCalledOnce();
-		expect(stop).toHaveBeenCalledOnce();
 		expect(FakeResizeObserver.instances).toHaveLength(1);
 		expect(FakeResizeObserver.instances[0].disconnected).toBe(false);
 		expect(dispatch.renderChartSnapshot).toHaveBeenLastCalledWith(container, next);

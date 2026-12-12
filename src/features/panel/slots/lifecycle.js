@@ -3,10 +3,8 @@
  *
  * Manages the mount/unmount lifecycle for chart slots inside the panel.
  * Each slot tracks visibility, a `ResizeObserver` (for responsive re-render), an
- * in-flight `requestAnimationFrame` token (debounce), any D3 force
- * simulation attached by `network` charts, and any dispose hook a canvas
- * renderer stashed on the container (run via `clearChartContainer`). The
- * lifecycle here ensures none of those leak across re-renders.
+ * in-flight `requestAnimationFrame` token (debounce), and a chart container.
+ * `clearChartContainer` releases each chart's resources before replacement.
  *
  * Storage is via a module-private `WeakMap` keyed by container element so
  * removing the container from the DOM also frees the entry.
@@ -17,7 +15,6 @@ import { hideChartTooltip } from '../../../charts/shared/tooltip/tooltip.js';
 import { clearChartContainer } from '../../../charts/shared/containerLifecycle.js';
 import { approveFullRender, hasFullRenderApproval } from '../../../charts/shared/renderBudget.js';
 
-const SIMULATION_KEY = '__chive_network_simulation__';
 const slotState = new WeakMap();
 
 function readSize(container) {
@@ -45,7 +42,6 @@ function cancelFrame(entry) {
 function renderSlot(container, entry) {
 	cancelFrame(entry);
 	if (!hasSizeChanged(container, entry)) return;
-	stopNetworkSimulation(container);
 	clearChartContainer(container);
 	const result = renderChartSnapshot(container, entry.snapshot);
 	entry.size = readSize(container);
@@ -83,22 +79,6 @@ function rafScheduler() {
 }
 
 const scheduler = rafScheduler();
-
-/**
- * Stop and clear any D3 force simulation stashed on the container by a
- * network chart. The chart code stashes `simulation` on
- * `container[SIMULATION_KEY]` precisely so it can be torn down here.
- *
- * @private
- */
-function stopNetworkSimulation(container) {
-	if (!container) return;
-	const simulation = container[SIMULATION_KEY];
-	if (simulation && typeof simulation.stop === 'function') {
-		simulation.stop();
-	}
-	container[SIMULATION_KEY] = null;
-}
 
 /**
  * Mount a chart snapshot into `container`. Tears down any prior mount first,
@@ -170,7 +150,6 @@ export function updateSlotSnapshot(container, snapshot) {
 	entry.snapshot = snapshot;
 	entry.size = null;
 	// Discard obsolete graphics/resources even when hidden; export will materialize the new input.
-	stopNetworkSimulation(container);
 	hideChartTooltip();
 	clearChartContainer(container);
 	scheduleRender(container, entry);
@@ -193,12 +172,9 @@ export function teardownSlot(container) {
 		cancelFrame(entry);
 		slotState.delete(container);
 	}
-	stopNetworkSimulation(container);
 	// Clear any active/pinned tooltip so a teardown mid-pin does not orphan the
 	// document-level keydown/mousedown listeners attachPinnedListeners registers.
 	hideChartTooltip();
-	// Dispose-aware clear: runs a canvas chart's stashed dispose hook, then
-	// empties the container. SVG charts never set the hook.
 	clearChartContainer(container);
 }
 
