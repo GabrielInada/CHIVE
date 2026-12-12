@@ -132,6 +132,27 @@ This is the complete named-export surface of `src/state/appState.js`:
 ]
 ```
 
+### Forwarding And Orchestrating Exports
+
+Most of these exports forward one call to the data, panel, or UI facade, and
+their JSDoc carries the facade's contract. Five do work of their own and form
+the seam between facades:
+
+| Export | Work beyond the facade call |
+|---|---|
+| `updateActiveDatasetConfig(updates)` | Refreshes following panel placements when the active dataset's `globalFilter` changes. |
+| `removeDataset(index)` | Freezes the dataset's panel placements before removal, then refreshes them. |
+| `setDatasetColumnCurrency(datasetId, columnName, options)` | Refreshes the dataset's panel placements after a successful change. |
+| `getPersistenceStateView()` | Builds the uncloned envelope over all three slices for autosave. |
+| `applyStateSnapshot(snapshot)` | Hydrates all three slices, then emits `STATE_HYDRATED`. |
+
+The wide import surface is deliberate. There is one state owner, panel and
+dataset workspace views may import only the names in `APP_STATE_READS`, chart
+packages import no state at all, and passing narrower read or write objects to
+consumers would change how modules reach state without changing who owns it.
+Add a new export that coordinates two facades to this table; a new one-call
+forward needs only its JSDoc.
+
 ### Read And Utility Exports
 
 | Method | Return or mutation | Exact edge behavior |
