@@ -47,10 +47,9 @@ import {
  * Common config keys: `measureMode` ('count' | 'sum' | 'mean'),
  * `valueColumn`, `topN`, `padding`, `labelMode` ('all' | 'hover' | 'auto'),
  * `nestingMode` ('flat' | 'grouped'), `nestingColumns` (progressive
- * hierarchy column names), `groupColumn` (legacy single-group fallback),
- * `colorScheme`, `customTitle`, and `chartHeight`. The separate context supplies
- * locale, filter callbacks and localized labels; `labels.measure` names the
- * measure in tooltips and bubble titles.
+ * hierarchy column names), `colorScheme`, `customTitle`, and `chartHeight`.
+ * The separate context supplies locale, filter callbacks and localized labels;
+ * `labels.measure` names the measure in tooltips and bubble titles.
  *
  * @param {HTMLElement} container - Target DOM element. Existing contents are replaced.
  * @param {Array<Object<string, *>>} rows - Source rows.
@@ -69,9 +68,8 @@ export function renderBubbleChart(container, rows, config = {}, context = {}) {
 	} = normalizeBubbleOptions(config);
 	const parentLabelMinRadius = BUBBLE_CHART.parentLabelMinRadius;
 
-	// Grouped mode needs at least one resolved nesting column. The resolver already
-	// performs the valid legacy-groupColumn fallback, so an invalid truthy
-	// groupColumn (e.g. {} or 1) leaves nestingColumns empty and must fail here
+	// Grouped mode needs at least one resolved nesting column. Entries the
+	// resolver drops (e.g. {} or 1) leave nestingColumns empty and must fail here
 	// rather than silently rendering flat.
 	if (nestingMode === 'grouped' && nestingColumns.length === 0) {
 		return fail('no-nesting-columns');

@@ -152,6 +152,7 @@ describe('application initializer', () => {
 			applyStateSnapshot: mocks.applyStateSnapshot,
 			transformPanel: mocks.mergePanelSnapshotConfigsWithDefaults,
 			onError: expect.any(Function),
+			onNewerProject: expect.any(Function),
 		});
 		expect(mocks.initChartControls).toHaveBeenCalledWith(null, mocks.throttledPreview);
 		expect(mocks.throttle).toHaveBeenCalledWith(mocks.livePreviewRender, 120);
@@ -186,6 +187,20 @@ describe('application initializer', () => {
 		listeners.get('chive-internal-error')({});
 		expect(mocks.showError).toHaveBeenCalledWith('boom');
 		expect(mocks.showError).toHaveBeenCalledWith('chive-error-internal');
+	});
+
+	it('warns once at startup that a project from a newer CHIVE will not be saved', async () => {
+		document.body.innerHTML = '<div id="file-info"></div>';
+		const { initializeApplication } = await importInitializer();
+		await initializeApplication();
+		const newerError = new Error('newer');
+		mocks.getPersistenceErrorMessageKey.mockReturnValue('chive-save-blocked-newer-project');
+		mocks.getPersistenceErrorMessageParams.mockReturnValue([]);
+
+		mocks.hydrateState.mock.calls[0][0].onNewerProject(newerError);
+
+		expect(mocks.getPersistenceErrorMessageKey).toHaveBeenCalledWith(newerError);
+		expect(mocks.showErrorOnce).toHaveBeenCalledWith('chive-save-blocked-newer-project');
 	});
 
 	it('continues app startup when persistence is unavailable', async () => {

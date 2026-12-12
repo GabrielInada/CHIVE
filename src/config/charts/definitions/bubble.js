@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * Bubble chart identity, rendering constants, static metadata, and fresh config.
  */
@@ -32,7 +33,6 @@ function createDefaultConfig() {
 		enabled: false,
 		expanded: false,
 		category: null,
-		groupColumn: null,
 		nestingColumns: [],
 		customTitle: '',
 		chartHeight: 700,

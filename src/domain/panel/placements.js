@@ -1,3 +1,4 @@
+// @ts-check
 /** Pure placement reads and captures; saved charts always remain the original snapshot. */
 
 import { deriveShownDataset } from '../datasets/shownDataset.js';

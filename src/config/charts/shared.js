@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * Cross-chart configuration shared by multiple chart packages.
  */

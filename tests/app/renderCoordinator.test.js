@@ -199,7 +199,7 @@ describe('renderCoordinator', () => {
 		expect(shown.columnTypeByName).toEqual({ region: 'text', value: 'number' });
 		// The same callback the full render hands the workspace, so tooltips
 		// pinned during a live preview keep their filter actions.
-		expect(onDatasetConfigChange).toBe(coordinator.updateDatasetConfig);
+		expect(onDatasetConfigChange).toBe(mocks.updateActiveDatasetConfig);
 	});
 
 	it('skips a live preview without an active dataset', async () => {
@@ -224,7 +224,7 @@ describe('renderCoordinator', () => {
 		expect(options).toEqual({
 			previewRows: 25,
 			onPreviewRowsChange: expect.any(Function),
-			onColumnSelectionChange: coordinator.setActiveDatasetColumnSelection,
+			onColumnSelectionChange: mocks.setActiveDatasetColumnSelection,
 			onDatasetConfigChange: expect.any(Function),
 			onGlobalFilterPreview: expect.any(Function),
 			onColumnCurrencyChange: expect.any(Function),
@@ -314,19 +314,6 @@ describe('renderCoordinator', () => {
 			mocks.STATE_EVENTS.STATE_HYDRATED,
 			mocks.STATE_EVENTS.PREVIEW_ROWS_CHANGED,
 		]);
-	});
-
-	it('coalesces synchronous full-refresh events into one animation frame', async () => {
-		const coordinator = await importCoordinator();
-		coordinator.setupStateSubscriptions();
-		const callbacks = stateCallbacks();
-
-		callbacks[mocks.STATE_EVENTS.DATASET_ADDED]();
-		callbacks[mocks.STATE_EVENTS.ACTIVE_DATASET_CHANGED]();
-		expect(mocks.renderFileList).not.toHaveBeenCalled();
-
-		flushFrame();
-		expect(mocks.renderFileList).toHaveBeenCalledTimes(1);
 	});
 
 	it('reports filter-driven placement counts only on the matching dataset’s panel tab', async () => {
@@ -426,42 +413,5 @@ describe('renderCoordinator', () => {
 		expect(mocks.renderCanvasPanel).toHaveBeenCalledTimes(1);
 		expect(mocks.renderDatasetWorkspace.mock.invocationCallOrder[0])
 			.toBeLessThan(mocks.renderCanvasPanel.mock.invocationCallOrder[0]);
-	});
-
-	it('lets a full refresh subsume narrow work in either scheduling order', async () => {
-		setActiveDataset();
-		const coordinator = await importCoordinator();
-		coordinator.setupStateSubscriptions();
-		const callbacks = stateCallbacks();
-
-		callbacks[mocks.STATE_EVENTS.COLUMN_SELECTION_CHANGED]();
-		callbacks[mocks.STATE_EVENTS.ACTIVE_DATASET_CHANGED]();
-		flushFrame();
-		expect(mocks.renderFileList).toHaveBeenCalledTimes(1);
-		expect(mocks.renderDatasetWorkspace).toHaveBeenCalledTimes(1);
-
-		mocks.renderFileList.mockClear();
-		mocks.renderDatasetWorkspace.mockClear();
-		callbacks[mocks.STATE_EVENTS.ACTIVE_DATASET_CHANGED]();
-		callbacks[mocks.STATE_EVENTS.COLUMN_SELECTION_CHANGED]();
-		flushFrame();
-		expect(mocks.renderFileList).toHaveBeenCalledTimes(1);
-		expect(mocks.renderDatasetWorkspace).toHaveBeenCalledTimes(1);
-	});
-
-	it('suppresses region work emitted during a full refresh', async () => {
-		setActiveDataset();
-		const coordinator = await importCoordinator();
-		coordinator.setupStateSubscriptions();
-		const callbacks = stateCallbacks();
-
-		mocks.renderDatasetWorkspace.mockImplementationOnce(() => {
-			callbacks[mocks.STATE_EVENTS.DATASET_CONFIG_UPDATED]({ globalFilter: { rules: [] } });
-		});
-		callbacks[mocks.STATE_EVENTS.ACTIVE_DATASET_CHANGED]();
-		flushFrame();
-		flushFrame();
-
-		expect(mocks.renderDatasetWorkspace).toHaveBeenCalledTimes(1);
 	});
 });

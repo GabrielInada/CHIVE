@@ -13,19 +13,15 @@ import { BUBBLE_CHART } from '../../config/charts/definitions/bubble.js';
 
 /**
  * Resolve the effective nesting-column list from a bubble options bag.
- * Normalizes the canonical `nestingColumns` (type-filter, de-dupe, and the shared
- * depth cap) and returns it when non-empty; otherwise falls back to the legacy
- * single `groupColumn`, routed through the same helper so an empty or non-string
- * group drops to `[]` rather than becoming a `['']` level. No allowlist here: the
- * renderer has no column metadata, so the cap is its independent defense.
+ * Normalizes `nestingColumns` (type-filter, de-dupe, and the shared depth cap).
+ * No allowlist here: the renderer has no column metadata, so the cap is its
+ * independent defense.
  *
  * @param {Object} options
  * @returns {string[]}
  */
 export function resolveNestingColumns(options) {
-	const canonical = normalizeColumnNameList(options.nestingColumns, { max: BUBBLE_CHART.maxNestingDepth });
-	if (canonical.length > 0) return canonical;
-	return normalizeColumnNameList([options.groupColumn], { max: 1 });
+	return normalizeColumnNameList(options.nestingColumns, { max: BUBBLE_CHART.maxNestingDepth });
 }
 
 /**

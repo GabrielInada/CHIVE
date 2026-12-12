@@ -3,10 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createBlobBackend } from '../../../../src/services/persistence/backends/blobBackend.js';
 import { clearErrorLog, getErrorLog } from '../../../../src/services/diagnostics.js';
-import {
-	__setPersistWorkerFactoryForTesting,
-	createWorkerBackend,
-} from '../../../../src/services/persistence/backends/workerBackend.js';
+import { createWorkerBackend } from '../../../../src/services/persistence/backends/workerBackend.js';
 import {
 	attachRealHandler,
 	delay,
@@ -27,7 +24,6 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-	__setPersistWorkerFactoryForTesting(null);
 	vi.restoreAllMocks();
 });
 

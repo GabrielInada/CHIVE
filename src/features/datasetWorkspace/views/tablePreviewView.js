@@ -1,6 +1,8 @@
 /**
  * Table preview view. Builds the `<table>` element with row index, typed
  * cells (number/date/text), and a footer row showing per-column type tags.
+ *
+ * @typedef {import('../../../types.js').ColumnSpec} ColumnSpec
  */
 
 import { t, translateType, getLocale } from '../../../services/i18nService.js';
@@ -38,7 +40,7 @@ function formatCell(value, type, locale, currency) {
 /**
  * @param {HTMLTableSectionElement} tbody
  * @param {Array<Object<string, *>>} rows
- * @param {Array<{ name: string, type: string }>} visibleColumns
+ * @param {ColumnSpec[]} visibleColumns
  * @param {string} locale
  * @param {number} start
  * @param {number} end
@@ -69,7 +71,7 @@ function appendRows(tbody, rows, visibleColumns, locale, start, end) {
  * empty.
  *
  * @param {Array<Object<string, *>>} rows
- * @param {Array<{ name: string, type: string }>} visibleColumns
+ * @param {ColumnSpec[]} visibleColumns
  * @param {number} limit
  * @returns {void}
  */

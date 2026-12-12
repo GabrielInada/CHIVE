@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * Canonical chart-definition composition.
  *

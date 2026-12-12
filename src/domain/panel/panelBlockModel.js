@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * CHIVE panel-block model.
  *

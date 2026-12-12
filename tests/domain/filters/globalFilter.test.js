@@ -71,17 +71,10 @@ describe('globalFilter', () => {
 			expect(normalizeGlobalFilter(undefined).rules).toEqual([]);
 		});
 
-		it('migrates legacy single-filter object to a one-rule array', () => {
-			const legacy = { column: 'region', mode: 'categorical', include: ['v:N'] };
-			const normalized = normalizeGlobalFilter(legacy);
-			expect(normalized.rules).toHaveLength(1);
-			expect(normalized.rules[0].column).toBe('region');
-			expect(normalized.rules[0].include).toEqual(['v:N']);
-		});
-
-		it('migrates legacy filter without column to empty rules', () => {
-			const legacy = { column: '', include: [] };
-			expect(normalizeGlobalFilter(legacy).rules).toEqual([]);
+		it('reads an object without a rules array as an empty filter', () => {
+			// Saved single-rule filters are migrated on load, in chartConfigMigrations.
+			const bareRule = { column: 'region', mode: 'categorical', include: ['v:N'] };
+			expect(normalizeGlobalFilter(bareRule)).toEqual(createEmptyGlobalFilter());
 		});
 
 		it('drops rules that lack a column', () => {
@@ -109,7 +102,7 @@ describe('globalFilter', () => {
 		expect(next.rules[1]).toBe(age);
 		expect(filter.rules).toEqual([first, age, second]);
 		expect(focusGlobalFilterOnToken(next, 'city', 'v:A').rules[2].column).toBe('city');
-		expect(focusGlobalFilterOnToken(first, 'city', 'v:A').rules).toHaveLength(2);
+		expect(focusGlobalFilterOnToken({ rules: [first] }, 'city', 'v:A').rules).toHaveLength(2);
 		expect(isShowOnlyThisRedundant(filter, 'region', 'v:C')).toBe(false);
 	});
 
@@ -154,15 +147,15 @@ describe('globalFilter', () => {
 			expect(isGlobalFilterActive({ rules: [{ column: 'age' }] })).toBe(true);
 		});
 
-		it('recognizes a legacy single-filter as active', () => {
-			expect(isGlobalFilterActive({ column: 'region', include: ['v:x'] })).toBe(true);
+		it('does not read a bare rule as an active filter', () => {
+			expect(isGlobalFilterActive({ column: 'region', include: ['v:x'] })).toBe(false);
 		});
 	});
 
 	describe('countGlobalFilterRules', () => {
 		it('counts rules after normalization', () => {
 			expect(countGlobalFilterRules({ rules: [{ column: 'a' }, { column: '' }] })).toBe(1);
-			expect(countGlobalFilterRules({ column: 'region' })).toBe(1);
+			expect(countGlobalFilterRules({ column: 'region' })).toBe(0);
 			expect(countGlobalFilterRules(null)).toBe(0);
 		});
 	});
@@ -184,13 +177,6 @@ describe('globalFilter', () => {
 			const raw = { rules: [{ column: 'gone' }] };
 			const resolved = resolveGlobalFilterForColumns(raw, ['age']);
 			expect(resolved.rules).toEqual([]);
-		});
-
-		it('accepts legacy single-filter input and resolves safely', () => {
-			const legacy = { column: 'region', mode: 'categorical', include: ['v:N'] };
-			const resolved = resolveGlobalFilterForColumns(legacy, ['region']);
-			expect(resolved.rules).toHaveLength(1);
-			expect(resolved.rules[0].column).toBe('region');
 		});
 	});
 
@@ -231,14 +217,6 @@ describe('globalFilter', () => {
 				],
 			};
 			expect(applyGlobalFilterRules(rows, filter, ['age'])).toEqual([
-				{ region: 'South', age: 45 },
-				{ region: 'South', age: 55 },
-			]);
-		});
-
-		it('accepts a legacy single-filter as input', () => {
-			const legacy = { column: 'region', mode: 'categorical', include: ['v:South'] };
-			expect(applyGlobalFilterRules(rows, legacy)).toEqual([
 				{ region: 'South', age: 45 },
 				{ region: 'South', age: 55 },
 			]);
@@ -314,14 +292,6 @@ describe('globalFilter', () => {
 			expect(merged.rules).toHaveLength(2);
 			expect(merged.rules.find(r => r.column === 'age').operator).toBe('gt');
 			expect(merged.rules.find(r => r.column === 'region').include).toEqual(['v:North', 'v:South']);
-		});
-
-		it('migrates legacy single-filter input then adds the token', () => {
-			const legacy = { column: 'region', mode: 'categorical', include: ['v:North'] };
-			const merged = mergeIncludeTokenIntoFilter(legacy, 'region', 'v:South');
-			expect(merged.combine).toBe('AND');
-			expect(merged.rules).toHaveLength(1);
-			expect(merged.rules[0].include).toEqual(['v:North', 'v:South']);
 		});
 
 		it('returns the normalized filter unchanged when column or token is missing', () => {

@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * CHIVE panel layout-template registry.
  *

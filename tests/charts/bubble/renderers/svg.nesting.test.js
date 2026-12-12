@@ -93,7 +93,7 @@ describe('bubble chart multi-level nesting', () => {
 		expect(container.querySelectorAll('g.bubble-node').length).toBe(3);
 	});
 
-	it('grouped with only groupColumn still works (migration)', () => {
+	it('grouped ignores a leftover groupColumn without nestingColumns', () => {
 		const container = document.getElementById('bubble');
 		const rows = [
 			{ categoria: 'A', grupo: 'X' },
@@ -109,31 +109,8 @@ describe('bubble chart multi-level nesting', () => {
 			...BASE_OPTIONS,
 		}));
 
-		expect(result.ok).toBe(true);
-		expect(container.querySelectorAll('g.bubble-parent').length).toBe(2);
-	});
-
-	it('grouped with both nestingColumns and groupColumn prefers nestingColumns', () => {
-		const container = document.getElementById('bubble');
-		const rows = [
-			{ categoria: 'A', regiao: 'Norte', grupo: 'X' },
-			{ categoria: 'B', regiao: 'Sul', grupo: 'Y' },
-		];
-
-		const result = renderBubbleChart(container, rows, {
-			category: 'categoria',
-			...BASE_OPTIONS,
-			nestingMode: 'grouped',
-			nestingColumns: ['regiao'],
-			groupColumn: 'grupo',
-		}, renderContext({ category: 'categoria' }, {
-			...BASE_OPTIONS,
-		}));
-
-		expect(result.ok).toBe(true);
-		// Should group by 'regiao', not 'grupo'
-		const parents = container.querySelectorAll('g.bubble-parent');
-		expect(parents.length).toBe(2);
+		expect(result.ok).toBe(false);
+		expect(result.reason).toBe('no-nesting-columns');
 	});
 
 	it('groups null nesting cells into the missing bucket', () => {
@@ -197,7 +174,7 @@ describe('bubble chart multi-level nesting', () => {
 		expect(result.reason).toBe('no-nesting-columns');
 	});
 
-	it('grouped mode with an invalid truthy groupColumn fails instead of rendering flat', () => {
+	it('grouped mode with only invalid nesting entries fails instead of rendering flat', () => {
 		const container = document.getElementById('bubble');
 		const rows = [
 			{ categoria: 'A', grupo: 'X' },
@@ -210,7 +187,7 @@ describe('bubble chart multi-level nesting', () => {
 				category: 'categoria',
 				...BASE_OPTIONS,
 				nestingMode: 'grouped',
-				groupColumn: badGroup,
+				nestingColumns: [badGroup],
 			}, renderContext({ category: 'categoria' }, {
 				...BASE_OPTIONS,
 			}));
@@ -219,13 +196,13 @@ describe('bubble chart multi-level nesting', () => {
 			expect(container.querySelectorAll('g.bubble-node').length).toBe(0);
 		}
 
-		// A valid string groupColumn in the same setup still resolves and renders grouped.
+		// A valid column in the same setup still resolves and renders grouped.
 		container.innerHTML = '';
 		const ok = renderBubbleChart(container, rows, {
 			category: 'categoria',
 			...BASE_OPTIONS,
 			nestingMode: 'grouped',
-			groupColumn: 'grupo',
+			nestingColumns: ['grupo'],
 		}, renderContext({ category: 'categoria' }, {
 			...BASE_OPTIONS,
 		}));

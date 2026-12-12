@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * Static DOM contracts owned by the shared settings feature.
  */

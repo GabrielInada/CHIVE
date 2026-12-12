@@ -1,10 +1,7 @@
 // @vitest-environment jsdom
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-	__setPersistWorkerFactoryForTesting,
-	createWorkerBackend,
-} from '../../../../src/services/persistence/backends/workerBackend.js';
+import { createWorkerBackend } from '../../../../src/services/persistence/backends/workerBackend.js';
 import {
 	attachRealHandler,
 	delay,
@@ -23,25 +20,10 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-	__setPersistWorkerFactoryForTesting(null);
 	vi.restoreAllMocks();
 });
 
 describe('workerBackend, happy path + correlation', () => {
-	it('uses the default worker factory test seam when no instance factory is passed', async () => {
-		const worker = new MockWorker();
-		worker._deliver = data => queueMicrotask(() => worker.emit({ id: data.id, ok: true, result: null }));
-		__setPersistWorkerFactoryForTesting(() => worker);
-		const backend = createWorkerBackend({
-			fallbackBackendFactory: () => spyFallback(nextDb()),
-			timeoutMs: 5000,
-		});
-
-		await backend.persist(snap());
-
-		expect(worker.posted[0].op).toBe('persist');
-	});
-
 	it('reports unavailable and avoids spawning a worker when indexedDB is missing for hydrate', async () => {
 		const originalIndexedDB = globalThis.indexedDB;
 		let spawnCalls = 0;

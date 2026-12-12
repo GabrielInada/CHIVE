@@ -5,7 +5,12 @@
  * dependencies directly instead of reaching through `window.chiveDebug`.
  */
 
-import { getState, getActiveDataset } from '../state/appState.js';
+import {
+	getState,
+	getActiveDataset,
+	setActiveDatasetColumnSelection,
+	updateActiveDatasetConfig,
+} from '../state/appState.js';
 import {
 	enableStateLog,
 	disableStateLog,
@@ -14,16 +19,12 @@ import {
 } from '../state/stateEvents.js';
 import { getStateSummary } from '../state/stateDebug.js';
 import { getLoadedDatasets } from '../features/datasetWorkspace/datasetController.js';
-import {
-	runFullRefreshNow,
-	setActiveDatasetColumnSelection,
-	updateDatasetConfig,
-} from './renderCoordinator.js';
+import { runFullRefreshNow } from './renderCoordinator.js';
 import { showFeedback, showError } from '../ui/feedback.js';
 import { createDiagnosticApi } from './diagnosticApi.js';
 
 function switchTab(tabName) {
-	updateDatasetConfig({ activeTab: tabName });
+	updateActiveDatasetConfig({ activeTab: tabName });
 }
 
 /**
@@ -37,7 +38,7 @@ export function createDebugApi(target = window) {
 		getActiveDataset,
 		getLoadedDatasets,
 		setActiveDatasetColumnSelection,
-		updateDatasetConfig,
+		updateDatasetConfig: updateActiveDatasetConfig,
 		switchTab,
 		refreshView: runFullRefreshNow,
 		showFeedback,

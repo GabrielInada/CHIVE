@@ -26,7 +26,6 @@ function createDataset(measureMode = 'count', valueColumn = null, nestingMode = 
 				enabled: true,
 				expanded: true,
 				category: 'categoria',
-				groupColumn: nestingColumns.length > 0 ? nestingColumns[0] : 'grupo',
 				nestingColumns,
 				customTitle: '',
 				chartHeight: 700,
@@ -109,8 +108,7 @@ describe('bubbleControls section structure', () => {
 
 	// Records each nesting select as { id, value, disabled } (keeping the resolved
 	// <select> element separate from its string key) so the snapshot pins the
-	// progressive reveal, the flat-mode disabling, and the legacy-groupColumn
-	// migration, not just the control ids. Every other control records its id
+	// progressive reveal and the flat-mode disabling, not just the control ids. Every other control records its id
 	// string; the id-less color-preset wrapper records its data attribute (a
 	// string with no backing id element, which is why el and key are kept apart).
 	function extractStructure(controls) {
@@ -133,26 +131,21 @@ describe('bubbleControls section structure', () => {
 		});
 	}
 
-	function structureFor(nestingMode, nestingColumns, groupColumn) {
-		// createDataset forces groupColumn from nestingColumns, so override it
-		// explicitly to separate the genuinely-empty cases from the legacy fallback.
+	function structureFor(nestingMode, nestingColumns) {
 		const dataset = createDataset('count', null, nestingMode, nestingColumns);
-		dataset.chartConfig.bubble.groupColumn = groupColumn;
 		return extractStructure(buildControls(dataset, allColumns));
 	}
 
 	it('matches the section and control-order structure snapshot across nesting states', () => {
 		// flat mode always renders exactly one level (maxInitialNestingControlsVisible
 		// is 1), so flat-empty vs flat-retained differ only by the level-0 select's
-		// value/disabled. grouped-one carries a stale groupColumn ('estado') to prove
-		// the canonical nestingColumns wins over the legacy fallback.
+		// value/disabled.
 		const byState = {
-			'flat-empty': structureFor('flat', [], null),
-			'flat-retained': structureFor('flat', ['grupo'], null),
-			'grouped-empty': structureFor('grouped', [], null),
-			'grouped-legacy': structureFor('grouped', [], 'grupo'),
-			'grouped-one': structureFor('grouped', ['grupo'], 'estado'),
-			'grouped-two': structureFor('grouped', ['grupo', 'regiao'], null),
+			'flat-empty': structureFor('flat', []),
+			'flat-retained': structureFor('flat', ['grupo']),
+			'grouped-empty': structureFor('grouped', []),
+			'grouped-one': structureFor('grouped', ['grupo']),
+			'grouped-two': structureFor('grouped', ['grupo', 'regiao']),
 		};
 
 		expect(byState).toMatchSnapshot();
@@ -346,7 +339,7 @@ describe('bubbleControls progressive nesting selectors', () => {
 		// Clear level 0 → should truncate all
 		selectValue('viz-select-bubble-nesting-level-0', '');
 
-		expect(lastConfig(writer)).toEqual({ nestingColumns: [], groupColumn: null });
+		expect(lastConfig(writer)).toEqual({ nestingColumns: [] });
 		expect(writer.commit).toHaveBeenCalledTimes(1);
 	});
 
@@ -354,10 +347,10 @@ describe('bubbleControls progressive nesting selectors', () => {
 		const writer = mountControls(createDataset('count', null, 'grouped', ['grupo', 'regiao']), ['categoria', 'grupo', 'regiao', 'estado']);
 
 		selectValue('viz-select-bubble-nesting-level-1', 'estado');
-		expect(lastConfig(writer)).toEqual({ nestingColumns: ['grupo', 'estado'], groupColumn: 'grupo' });
+		expect(lastConfig(writer)).toEqual({ nestingColumns: ['grupo', 'estado'] });
 
 		selectValue('viz-select-bubble-nesting-level-1', '');
-		expect(lastConfig(writer)).toEqual({ nestingColumns: ['grupo'], groupColumn: 'grupo' });
+		expect(lastConfig(writer)).toEqual({ nestingColumns: ['grupo'] });
 	});
 
 	it('reads the nesting of the moment a level changes, not the one it was built from', () => {
@@ -367,7 +360,7 @@ describe('bubbleControls progressive nesting selectors', () => {
 		dataset.chartConfig = { bubble: { ...dataset.chartConfig.bubble, nestingColumns: ['estado', 'grupo'] } };
 		selectValue('viz-select-bubble-nesting-level-1', 'regiao');
 
-		expect(lastConfig(writer)).toEqual({ nestingColumns: ['estado', 'regiao'], groupColumn: 'estado' });
+		expect(lastConfig(writer)).toEqual({ nestingColumns: ['estado', 'regiao'] });
 	});
 
 	it('flat mode nesting selectors are disabled', () => {
@@ -378,15 +371,14 @@ describe('bubbleControls progressive nesting selectors', () => {
 		expect(level0.disabled).toBe(true);
 	});
 
-	it('initial config with groupColumn hydrates first nesting level selector correctly', () => {
-		// Simulate old config with only groupColumn, no nestingColumns
+	it('ignores a leftover groupColumn when nestingColumns is empty', () => {
+		// Saved configs are migrated on load, so a groupColumn here is never read.
 		const dataset = createDataset('count', null, 'grouped', []);
 		dataset.chartConfig.bubble.groupColumn = 'grupo';
-		dataset.chartConfig.bubble.nestingColumns = [];
 
 		mountControls(dataset, ['categoria', 'grupo', 'regiao']);
 
-		expect(document.getElementById('viz-select-bubble-nesting-level-0').value).toBe('grupo');
+		expect(document.getElementById('viz-select-bubble-nesting-level-0').value).toBe('');
 	});
 });
 
@@ -446,12 +438,10 @@ describe('bubbleControls nesting depth bound', () => {
 		expect(nestingSelectCount()).toBe(4); // '' dropped from allowed → no extra trailing selector
 	});
 
-	it('falls back to a valid legacy groupColumn when the canonical list filters away', () => {
-		const dataset = createDataset('count', null, 'grouped', ['nonexistent']);
-		dataset.chartConfig.bubble.groupColumn = 'grupo';
-		mountControls(dataset, ['categoria', 'grupo', 'regiao']);
+	it('shows an empty first level when every saved nesting column is filtered away', () => {
+		mountControls(createDataset('count', null, 'grouped', ['nonexistent']), ['categoria', 'grupo', 'regiao']);
 
-		expect(document.getElementById('viz-select-bubble-nesting-level-0').value).toBe('grupo');
+		expect(document.getElementById('viz-select-bubble-nesting-level-0').value).toBe('');
 	});
 
 	it('changes the last level at the maximum depth', () => {
@@ -466,7 +456,6 @@ describe('bubbleControls nesting depth bound', () => {
 
 	it('does not resurrect a hidden out-of-allowlist entry on a level change', () => {
 		const dataset = createDataset('count', null, 'grouped', ['invalid', 'grupo']);
-		dataset.chartConfig.bubble.groupColumn = 'invalid';
 		const writer = mountControls(dataset, ['categoria', 'grupo', 'regiao']);
 
 		selectValue('viz-select-bubble-nesting-level-1', 'regiao');
@@ -475,7 +464,6 @@ describe('bubbleControls nesting depth bound', () => {
 
 	it('does not resurrect a hidden category entry on a level change', () => {
 		const dataset = createDataset('count', null, 'grouped', ['categoria', 'grupo']);
-		dataset.chartConfig.bubble.groupColumn = 'categoria';
 		const writer = mountControls(dataset, ['categoria', 'grupo', 'regiao']);
 
 		selectValue('viz-select-bubble-nesting-level-1', 'regiao');
@@ -496,6 +484,6 @@ describe('bubbleControls nesting depth bound', () => {
 
 		expect(Array.from(document.getElementById('viz-select-bubble-nesting-level-0').options, option => option.value)).toEqual(['']);
 		selectValue('viz-select-bubble-nesting-level-0', 'grupo');
-		expect(lastConfig(writer)).toEqual({ nestingColumns: [], groupColumn: null });
+		expect(lastConfig(writer)).toEqual({ nestingColumns: [] });
 	});
 });

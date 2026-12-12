@@ -1,9 +1,10 @@
 /**
  * CHIVE render coordinator.
  *
- * Owns full and per-region render scheduling, render-affecting state
- * subscriptions, the application-level view composition, and the callbacks
- * that bridge dataset workspace views to state facades. Each render pass
+ * Owns render-affecting state subscriptions, the application-level view
+ * composition, and the callbacks that bridge dataset workspace views to state
+ * facades. Frame batching lives in `renderScheduler.js`; this module decides
+ * which regions an event dirties and what each region draws. Each render pass
  * derives the active dataset's shown dataset once and hands that value to the
  * workspace, the controls sidebar, or live preview.
  *
@@ -25,7 +26,7 @@ import {
 	onStateChange,
 	STATE_EVENTS,
 	setPreviewRows,
-	setActiveDatasetColumnSelection as setStateColumnSelection,
+	setActiveDatasetColumnSelection,
 	updateActiveDatasetConfig,
 	setDatasetColumnCurrency,
 } from '../state/appState.js';
@@ -47,10 +48,7 @@ import { recordDiagnosticError } from '../services/diagnostics.js';
 import { t } from '../services/i18nService.js';
 import { showFeedback } from '../ui/feedback.js';
 import { throttle } from '../utils/throttle.js';
-
-// State events repaint through one animation-frame scheduler. "Full wins":
-// scheduleFullRefresh() subsumes dirty regions in the same frame. The
-// synchronous runFullRefreshNow() entry is reserved for boot and debugging.
+import { createRenderScheduler } from './renderScheduler.js';
 
 const RENDER_REGIONS = Object.freeze({
 	list: 'list',
@@ -58,11 +56,6 @@ const RENDER_REGIONS = Object.freeze({
 	controls: 'controls',
 	panel: 'panel',
 });
-
-const dirtyRegions = new Set();
-let fullQueued = false;
-let frameId = null;
-let fullRenderInProgress = false;
 
 /**
  * Report a render error through the shared internal-error channel.
@@ -78,72 +71,54 @@ function reportRefreshError(err) {
 }
 
 /**
- * Mark a render area dirty and schedule one ordered region flush. No-op while
- * a full refresh is pending because the full refresh subsumes every region.
+ * Draw the dirty regions in a fixed order, deriving the shown dataset once
+ * when the workspace or controls need it.
+ *
+ * @private
+ * @param {ReadonlySet<string>} regions
+ */
+function renderDirtyRegions(regions) {
+	if (regions.has(RENDER_REGIONS.list)) {
+		renderDatasetListView(getLoadedDatasets(), getActiveDatasetIndex());
+	}
+	const shown = regions.has(RENDER_REGIONS.workspace) || regions.has(RENDER_REGIONS.controls)
+		? deriveActiveShownDataset()
+		: null;
+	if (regions.has(RENDER_REGIONS.workspace)) {
+		renderActiveDatasetWorkspace(shown, getPreviewRows());
+	}
+	if (regions.has(RENDER_REGIONS.controls)) {
+		renderChartControlsView(shown);
+	}
+	if (regions.has(RENDER_REGIONS.panel)) {
+		renderPanelWorkspace();
+	}
+}
+
+const scheduler = createRenderScheduler({
+	requestFrame: callback => window.requestAnimationFrame(callback),
+	cancelFrame: id => window.cancelAnimationFrame(id),
+	renderFull: refreshView,
+	renderRegions: renderDirtyRegions,
+	onError: reportRefreshError,
+});
+
+/**
+ * Mark a render area dirty for the next frame.
  *
  * @private
  * @param {(typeof RENDER_REGIONS)[keyof typeof RENDER_REGIONS]} region
  */
 function scheduleRegion(region) {
-	if (fullQueued || fullRenderInProgress) return;
-	dirtyRegions.add(region);
-	requestRenderFrame();
-}
-
-function requestRenderFrame() {
-	if (frameId !== null) return;
-	frameId = window.requestAnimationFrame(flushScheduledRender);
-}
-
-function flushScheduledRender() {
-	frameId = null;
-	if (fullQueued) {
-		fullQueued = false;
-		fullRenderInProgress = true;
-		dirtyRegions.clear();
-		try {
-			refreshView();
-		} catch (err) {
-			reportRefreshError(err);
-		} finally {
-			dirtyRegions.clear();
-			fullRenderInProgress = false;
-		}
-		return;
-	}
-
-	const regions = new Set(dirtyRegions);
-	dirtyRegions.clear();
-	try {
-		if (regions.has(RENDER_REGIONS.list)) {
-			renderDatasetListView(getLoadedDatasets(), getActiveDatasetIndex());
-		}
-		const shown = regions.has(RENDER_REGIONS.workspace) || regions.has(RENDER_REGIONS.controls)
-			? deriveActiveShownDataset()
-			: null;
-		if (regions.has(RENDER_REGIONS.workspace)) {
-			renderActiveDatasetWorkspace(shown, getPreviewRows());
-		}
-		if (regions.has(RENDER_REGIONS.controls)) {
-			renderChartControlsView(shown);
-		}
-		if (regions.has(RENDER_REGIONS.panel)) {
-			renderPanelWorkspace();
-		}
-	} catch (err) {
-		reportRefreshError(err);
-	}
+	scheduler.scheduleRegion(region);
 }
 
 /**
- * Schedule one coalesced full refresh on the next animation frame. The full guard
- * remains set for the render so region work emitted during it is suppressed.
+ * Schedule one coalesced full refresh on the next animation frame. Region
+ * work emitted during the render is suppressed.
  */
 export function scheduleFullRefresh() {
-	if (fullQueued || fullRenderInProgress) return;
-	fullQueued = true;
-	dirtyRegions.clear();
-	requestRenderFrame();
+	scheduler.scheduleFull();
 }
 
 /**
@@ -152,19 +127,7 @@ export function scheduleFullRefresh() {
  * calls deliberately surface the throw in the console.
  */
 export function runFullRefreshNow() {
-	if (frameId !== null) {
-		window.cancelAnimationFrame(frameId);
-		frameId = null;
-	}
-	fullQueued = false;
-	dirtyRegions.clear();
-	fullRenderInProgress = true;
-	try {
-		refreshView();
-	} finally {
-		dirtyRegions.clear();
-		fullRenderInProgress = false;
-	}
+	scheduler.runFullNow();
 }
 
 function onColumnsUpdated() {
@@ -229,7 +192,7 @@ function deriveActiveShownDataset() {
 export function livePreviewRender() {
 	const shown = deriveActiveShownDataset();
 	if (!shown) return;
-	renderCharts(shown, updateDatasetConfig);
+	renderCharts(shown, updateActiveDatasetConfig);
 }
 
 // A moving filter control previews like the color picker: nothing is written,
@@ -301,7 +264,7 @@ export function previewGlobalFilter(datasetId, filter) {
  */
 function commitDatasetConfig(datasetId, patch) {
 	cancelFilterPreview();
-	if (getActiveDataset()?.id === datasetId) updateDatasetConfig(patch);
+	if (getActiveDataset()?.id === datasetId) updateActiveDatasetConfig(patch);
 }
 
 /**
@@ -376,20 +339,6 @@ function refreshView() {
 	renderActiveDatasetWorkspace(shown, previewRows);
 	renderChartControlsView(shown);
 	renderPanelWorkspace();
-}
-
-/**
- * @param {string[]} columnNames
- */
-export function setActiveDatasetColumnSelection(columnNames) {
-	setStateColumnSelection(columnNames);
-}
-
-/**
- * @param {Object} config
- */
-export function updateDatasetConfig(config) {
-	updateActiveDatasetConfig(config);
 }
 
 /**

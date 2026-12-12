@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import sqlite3InitModule from '@sqlite.org/sqlite-wasm';
 import { applySchema, assertMeta, readSnapshot, writeSnapshot } from '../../../../src/services/persistence/sqlite/core.js';
+import { CHART_CONFIG_VERSION } from '../../../../src/domain/charts/chartConfigMigrations.js';
 import { CELL_FORMAT_VERSION } from '../../../../src/domain/datasets/cellValues.js';
 
 let sqlite3;
@@ -174,6 +175,38 @@ describe('sqliteCore', () => {
 			}
 
 			expect(readSnapshot(db).cellFormatVersion).toBeNull();
+		} finally {
+			db.close();
+		}
+	});
+
+	it('stamps the chart config version on every save and reads it back', () => {
+		const db = makeDb('/chart-config-version-test.sqlite3');
+		try {
+			writeSnapshot(db, makeSnapshot(), { fingerprintsByDatasetId: makeFingerprints() });
+			writeSnapshot(db, makeSnapshot(), { fingerprintsByDatasetId: makeFingerprints() });
+
+			expect(selectRows(db, "SELECT value FROM meta WHERE key = 'chart_config_version'"))
+				.toEqual([{ value: String(CHART_CONFIG_VERSION) }]);
+			expect(readSnapshot(db).chartConfigVersion).toBe(CHART_CONFIG_VERSION);
+		} finally {
+			db.close();
+		}
+	});
+
+	it.each([
+		['no chart config version', null],
+		['an unreadable chart config version', 'x'],
+	])('reads a project with %s as saved before versioned chart configs', (_label, value) => {
+		const db = makeDb(`/legacy-chart-config-${value}.sqlite3`);
+		try {
+			writeSnapshot(db, makeSnapshot(), { fingerprintsByDatasetId: makeFingerprints() });
+			db.exec("DELETE FROM meta WHERE key = 'chart_config_version'");
+			if (value !== null) {
+				db.exec({ sql: 'INSERT INTO meta(key, value) VALUES (?, ?)', bind: ['chart_config_version', value] });
+			}
+
+			expect(readSnapshot(db).chartConfigVersion).toBeNull();
 		} finally {
 			db.close();
 		}

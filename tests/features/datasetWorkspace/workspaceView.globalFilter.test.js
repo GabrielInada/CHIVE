@@ -189,12 +189,6 @@ describe('renderDatasetWorkspace global filter behavior', () => {
 			expectedRules: [],
 			expectedPreviewRows: 2,
 		},
-		{
-			label: 'the legacy single-filter shape',
-			globalFilter: { column: 'region', mode: 'categorical', include: ['v:A'] },
-			expectedRules: [expect.objectContaining({ column: 'region', include: ['v:A'] })],
-			expectedPreviewRows: 1,
-		},
 	])('derives $label locally without writing config back during render', ({ globalFilter, expectedRules, expectedPreviewRows }) => {
 		const onDatasetConfigChange = vi.fn();
 

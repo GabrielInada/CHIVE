@@ -82,8 +82,9 @@ const CHART_SNAPSHOT_BUILDERS = {
 	bubble: (config) => {
 		const bubble = config.bubble || {};
 		const category = bubble.category || '-';
-		const groupPart = bubble.groupColumn
-			? ` · ${t('chive-chart-control-bubble-group')}: ${bubble.groupColumn}`
+		const nestingColumns = Array.isArray(bubble.nestingColumns) ? bubble.nestingColumns : [];
+		const groupPart = nestingColumns[0]
+			? ` · ${t('chive-chart-control-bubble-group')}: ${nestingColumns[0]}`
 			: '';
 		const topnPart = ` · ${t('chive-chart-control-bubble-topn')}: ${Number(bubble.topN || 0) === 0 ? t('chive-chart-topn-all') : bubble.topN}`;
 		return {
@@ -91,7 +92,7 @@ const CHART_SNAPSHOT_BUILDERS = {
 			category,
 			measureMode: bubble.measureMode,
 			valueColumn: bubble.valueColumn || null,
-			groupColumn: bubble.groupColumn || null,
+			nestingColumns: [...nestingColumns],
 			topN: bubble.topN,
 			summary: `${t('chive-chart-control-bubble-category')}: ${category}${measureSummary(bubble)}${groupPart}${topnPart}`,
 		};

@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * Bar chart identity, rendering constants, static metadata, and fresh config.
  */

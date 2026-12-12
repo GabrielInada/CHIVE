@@ -137,8 +137,8 @@ The exact lint coverage and its known aliasing gap are documented in
 For a committed column-selection change:
 
 1. A workspace DOM handler invokes its injected callback.
-2. `renderCoordinator.setActiveDatasetColumnSelection` calls
-   `setActiveDatasetColumnSelection` on the public state surface.
+2. That callback is `setActiveDatasetColumnSelection` on the public state
+   surface, which the render coordinator passed in.
 3. The data facade validates unique declared names, stores a copied array, and
    emits `STATE_EVENTS.COLUMN_SELECTION_CHANGED` only when the ordered list changed.
 4. The render coordinator schedules the workspace and controls regions.
@@ -166,7 +166,9 @@ chart's default, so controls, presentation flows, and renderers read those
 settings as stored. Rendering may derive display values but does
 not write repairs back. A restored config is canonicalized in memory; the
 existing persisted SQLite bytes are not rewritten until some later successful
-project save.
+project save. Older saved shapes never reach canonicalization: loading first
+migrates them by the project's chart config version stamp, in
+`domain/charts/chartConfigMigrations.js`.
 
 ## 7. Dependency Direction
 

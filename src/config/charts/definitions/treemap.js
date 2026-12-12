@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * Treemap identity, rendering constants, static metadata, and fresh config.
  */

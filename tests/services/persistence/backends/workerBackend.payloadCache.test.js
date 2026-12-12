@@ -1,10 +1,7 @@
 // @vitest-environment jsdom
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-	__setPersistWorkerFactoryForTesting,
-	createWorkerBackend,
-} from '../../../../src/services/persistence/backends/workerBackend.js';
+import { createWorkerBackend } from '../../../../src/services/persistence/backends/workerBackend.js';
 import {
 	attachRealHandler,
 	MockWorker,
@@ -20,7 +17,6 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-	__setPersistWorkerFactoryForTesting(null);
 	vi.restoreAllMocks();
 });
 

@@ -138,9 +138,10 @@ on top of them. Panel config, rows, and columns are detached `structuredClone` c
 `createDefaultChartConfig()` in
 [defaults.js](../../../src/config/charts/defaults.js) and merged by
 `mergeChartConfigWithDefaults()` in
-[chartConfig.js](../../../src/domain/charts/chartConfig.js). The merge has special
-handling for `bubble`: a legacy single `groupColumn` is promoted into a one-element
-`nestingColumns` array so pre-multilevel configs keep working. It also checks `measureMode`,
+[chartConfig.js](../../../src/domain/charts/chartConfig.js). The merge forces
+`nestingColumns` to an array. A pre-multilevel single `groupColumn` is promoted into a
+one-element `nestingColumns` array, and dropped, when an unversioned project loads
+([chartConfigMigrations.js](../../../src/domain/charts/chartConfigMigrations.js)). The merge also checks `measureMode`,
 `labelMode`, `nestingMode`, and `colorScheme` against `BUBBLE_DEFINITION.allowedValues`:
 an unoffered value becomes the chart default, so every reader uses these values as given.
 
@@ -152,7 +153,6 @@ an unoffered value becomes the chart default, so every reader uses these values 
 | `category` | Root category column (the leaves) | `null` |
 | `nestingMode` | `'flat'` or `'grouped'` | `'flat'` |
 | `nestingColumns` | Ordered hierarchy columns (grouped mode) | `[]` |
-| `groupColumn` | Legacy single-group column (migrated to `nestingColumns`) | `null` |
 | `measureMode` | `'count'`, `'sum'`, or `'mean'` | `'count'` |
 | `valueColumn` | Numeric column for sum/mean | `null` |
 | `topN` | Keep N largest categories (0 = all) | `10` |
@@ -215,7 +215,7 @@ the category, so a forged option cannot store a column the user cannot see.
   switching to count keeps `valueColumn`, so switching back restores it, and switching to
   sum/mean keeps it while it is a numeric option and otherwise takes the first numeric
   column. The value-column select stores only a visible numeric column. A nesting level
-  writes `nestingColumns` and the legacy `groupColumn` mirror together.
+  writes `nestingColumns`.
 
 `computeDefaults` picks the root category, and the value column by the same rule as the
 measure select.
@@ -256,7 +256,7 @@ in [options.js](../../../src/charts/bubble/options.js).
 Returns `fail()` if container or category is missing. Height clamps to 400 to 900 and title
 to 80 chars. Measure, label mode, nesting mode, and palette are read as given, since chart
 config canonicalization already checked them
-(section 4.1). In grouped mode with no nesting columns (and no legacy `groupColumn`) it returns
+(section 4.1). In grouped mode with no nesting columns it returns
 `fail('no-nesting-columns')`.
 
 ### 7.2 Aggregation (`aggregateBubbles`)
@@ -357,7 +357,8 @@ The panel exporter uses the same SVG renderer at the saved template's slot size.
   mode.").
 - **Missing cells** form one "(missing)" bubble or group per column, keyed apart from literal
   "N/A" text; group colors and filter tokens follow the key.
-- **Legacy `groupColumn`** is transparently treated as a one-level `nestingColumns`.
+- **Legacy `groupColumn`** from projects saved before chart configs were versioned is
+  migrated to a one-level `nestingColumns` on load; the chart itself never reads it.
 - **Non-positive sum/mean aggregates** are omitted before Top-N and packing. When none
   remain, `fail('no-positive-value')` shows the same message as pie and treemap.
 - **Drill-down resets** on every render (the chart is stateless).

@@ -33,22 +33,7 @@ import { mapPlacementPayloads, placementKey } from '../placementPayloads.js';
 
 const DEFAULT_TIMEOUT_MS = 120000;
 
-let testWorkerFactory = null;
-
-/**
- * Test seam, replace the persist-worker constructor for the default singleton.
- * Pass `null` to restore the real spawner. Isolated instances should instead
- * pass `workerFactory` to {@link createWorkerBackend} directly.
- *
- * @internal
- * @param {(() => Worker) | null} factory
- */
-export function __setPersistWorkerFactoryForTesting(factory) {
-	testWorkerFactory = factory;
-}
-
-function defaultWorkerFactory() {
-	if (testWorkerFactory) return testWorkerFactory();
+function spawnPersistWorker() {
 	return new Worker(
 		new URL('../../../workers/persistWorker.js', import.meta.url),
 		{ type: 'module' },
@@ -100,7 +85,7 @@ const chartColsKey = id => `chart:${id}:cols`;
  * @returns {{ available: () => boolean, hydrate: () => Promise<*>, persist: (snapshot: Partial<AppState>) => Promise<void>, exportBytes: (snapshot: Partial<AppState>, options?: { omitDataPayloads?: boolean }) => Promise<Uint8Array>, importBytes: (bytes: Uint8Array | ArrayBuffer) => Promise<*>, clear: () => Promise<{ ok: boolean, reason?: string } | null> }}
  */
 export function createWorkerBackend({ workerFactory, fallbackBackendFactory, timeoutMs = DEFAULT_TIMEOUT_MS } = {}) {
-	const spawn = workerFactory || defaultWorkerFactory;
+	const spawn = workerFactory || spawnPersistWorker;
 
 	let worker = null;
 	let currentGeneration = 0;

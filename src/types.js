@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * CHIVE centralized JSDoc typedef catalog.
  *
@@ -110,8 +111,10 @@
  * @property {string} column - Column name the rule applies to.
  * @property {'categorical' | 'numeric'} mode - Filter mode.
  * @property {string[]} [include] - Categorical: tokens to keep.
- * @property {number} [min] - Numeric: inclusive lower bound.
- * @property {number} [max] - Numeric: inclusive upper bound.
+ * @property {string[]} [exclude] - Categorical: tokens to drop. When `include` is empty and `exclude` is not, every other token is kept; with both empty, the rule keeps no rows.
+ * @property {number | string} [min] - Numeric `between`: inclusive lower bound, as a number or the text typed in the filter dialog. Parsed when the rule is applied.
+ * @property {number | string} [max] - Numeric `between`: inclusive upper bound, in the same form as `min`.
+ * @property {number | string} [value] - Numeric `lt`, `gt` and `eq`: the threshold, in the same form as `min`.
  * @property {string} [operator] - Optional numeric operator (legacy single-filter compatibility).
  */
 

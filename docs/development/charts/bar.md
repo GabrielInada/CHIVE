@@ -234,8 +234,10 @@ as the measure select (section 5.3).
    `BAR_CHART.topNOptions`. The two value orders of the sort select name the measure with its
    short label ("Sum (high → low)", the description's `optionLabelParams`); their stored
    values are `value-desc` and `value-asc`. Saved `count-desc` and `count-asc`
-   values are translated before enum validation in `mergeChartConfigWithDefaults`,
-   for both dataset configurations and Panel captures.
+   values are renamed by the version 1 step in
+   [chartConfigMigrations.js](../../../src/domain/charts/chartConfigMigrations.js) when a
+   project saved before the chart config version stamp loads, for both dataset
+   configurations and Panel captures.
 2. **Display** (expanded): custom title text, x/y axis-label toggles.
 3. **Styling** (collapsed): color-mode select, the uniform color input, the gradient
    min/max color inputs, and (conditionally) the gradient-distribution select or the

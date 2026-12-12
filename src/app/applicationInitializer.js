@@ -82,6 +82,9 @@ export async function initializeApplication() {
 			applyStateSnapshot,
 			transformPanel: mergePanelSnapshotConfigsWithDefaults,
 			onError: reportPersistenceLoadError,
+			// Same message as each refused save, so showErrorOnce keeps one
+			// notice open instead of stacking a new one per edit.
+			onNewerProject: reportPersistenceSaveError,
 		});
 	}
 

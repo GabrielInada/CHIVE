@@ -1,3 +1,4 @@
+// @ts-check
 /**
  * Supported dataset workspace tabs, shared by restoration and presentation.
  */

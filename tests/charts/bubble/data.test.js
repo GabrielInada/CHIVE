@@ -19,20 +19,16 @@ describe('resolveNestingColumns', () => {
 		expect(resolveNestingColumns({ nestingColumns: ['a', 'b', 'a', 'c'] })).toEqual(['a', 'b', 'c']);
 	});
 
-	it('falls back to legacy groupColumn as a single-level array', () => {
-		expect(resolveNestingColumns({ groupColumn: 'region' })).toEqual(['region']);
+	it('returns empty array when nestingColumns is not set', () => {
+		expect(resolveNestingColumns({})).toEqual([]);
 	});
 
-	it('returns empty array when neither nestingColumns nor groupColumn is set', () => {
-		expect(resolveNestingColumns({})).toEqual([]);
+	it('ignores a leftover groupColumn', () => {
+		expect(resolveNestingColumns({ groupColumn: 'region' })).toEqual([]);
 	});
 
 	it('filters out non-string and empty entries from nestingColumns', () => {
 		expect(resolveNestingColumns({ nestingColumns: ['a', '', null, 0, 'b'] })).toEqual(['a', 'b']);
-	});
-
-	it('prefers nestingColumns over groupColumn when both are set', () => {
-		expect(resolveNestingColumns({ nestingColumns: ['a'], groupColumn: 'b' })).toEqual(['a']);
 	});
 
 	it('caps an over-deep nestingColumns array at the shared maximum', () => {
@@ -40,14 +36,6 @@ describe('resolveNestingColumns', () => {
 		const resolved = resolveNestingColumns({ nestingColumns: deep });
 		expect(resolved).toHaveLength(BUBBLE_CHART.maxNestingDepth);
 		expect(resolved).toEqual(deep.slice(0, BUBBLE_CHART.maxNestingDepth));
-	});
-
-	it('falls back to a valid groupColumn when the canonical list normalizes to []', () => {
-		expect(resolveNestingColumns({ nestingColumns: [null, ''], groupColumn: 'region' })).toEqual(['region']);
-	});
-
-	it('rejects an empty-string groupColumn rather than yielding [""]', () => {
-		expect(resolveNestingColumns({ groupColumn: '' })).toEqual([]);
 	});
 });
 

@@ -23,10 +23,16 @@ import {
 	hasWorkOnlyDatasets,
 	normalizeStoredSnapshot,
 } from './snapshot.js';
-import { errorFrom, namedError, PROJECT_IMPORT_ERROR_NAMES } from './errors.js';
+import {
+	errorFrom,
+	namedError,
+	NEWER_STORED_PROJECT_ERROR_NAME,
+	PROJECT_IMPORT_ERROR_NAMES,
+} from './errors.js';
 import { buildProjectFileName } from './projectFile.js';
 import { clearUiPrefs, readUiPrefs } from './uiPrefs.js';
 import { recordDiagnosticError } from '../diagnostics.js';
+import { isNewerChartConfigVersion } from '../../domain/charts/chartConfigMigrations.js';
 
 // The worker backend runs SQLite off the main thread. It does NOT statically
 // import sqlite, so this default keeps SQLite-WASM off the boot/main bundle
@@ -35,6 +41,20 @@ import { recordDiagnosticError } from '../diagnostics.js';
 let activeBackend = workerBackend;
 let lastLoad = { status: 'not-started', t: null };
 let lastSave = { status: 'not-started', t: null };
+
+// Set when the stored browser project was saved by a newer CHIVE. Restoring it
+// is lossy (settings this build does not offer fall back to defaults, and a
+// record shape it cannot read is dropped), so writing the restored state back
+// would replace the newer project. Saves are refused until the user replaces
+// the project on purpose, by importing a file or clearing stored data.
+let storedProjectIsNewer = false;
+
+function newerStoredProjectError() {
+	return namedError(
+		NEWER_STORED_PROJECT_ERROR_NAME,
+		'The stored project was saved by a newer CHIVE; saves are refused so it stays intact',
+	);
+}
 
 function recordLoad(status, error) {
 	lastLoad = { status, t: Date.now() };
@@ -66,6 +86,7 @@ export function configurePersistenceBackend(backend) {
 	activeBackend = backend || workerBackend;
 	lastLoad = { status: 'not-started', t: null };
 	lastSave = { status: 'not-started', t: null };
+	storedProjectIsNewer = false;
 }
 
 /**
@@ -121,20 +142,21 @@ async function importLegacyStateIfNeeded() {
  * @param {(snapshot: Partial<AppState>) => void} hooks.applyStateSnapshot
  * @param {(panel: Object) => Object} [hooks.transformPanel]
  * @param {(error: unknown) => void} [hooks.onError]
+ * @param {(error: Error) => void} [hooks.onNewerProject] - Called when the stored project was saved by a newer CHIVE. Saves are refused from then on, until a project import or a clear replaces it; the error carries the save-failure message key.
  * @returns {Promise<void>}
  */
-export async function hydrateState({ applyStateSnapshot, transformPanel, onError } = {}) {
+export async function hydrateState({ applyStateSnapshot, transformPanel, onError, onNewerProject } = {}) {
 	if (typeof applyStateSnapshot !== 'function') return;
 	recordLoad(isPersistenceAvailable() ? 'pending' : 'unavailable');
 	try {
-		await restoreState({ applyStateSnapshot, transformPanel, onError });
+		await restoreState({ applyStateSnapshot, transformPanel, onError, onNewerProject });
 	} catch (error) {
 		recordLoad('failed', error);
 		throw error;
 	}
 }
 
-async function restoreState({ applyStateSnapshot, transformPanel, onError }) {
+async function restoreState({ applyStateSnapshot, transformPanel, onError, onNewerProject }) {
 	let storedSnapshot = null;
 	if (isPersistenceAvailable()) {
 		try {
@@ -145,6 +167,13 @@ async function restoreState({ applyStateSnapshot, transformPanel, onError }) {
 			if (typeof onError === 'function') onError(err);
 			return;
 		}
+	}
+
+	// Checked on the raw read, before normalization drops records this build
+	// cannot read, so the guard does not depend on how much gets restored.
+	storedProjectIsNewer = isNewerChartConfigVersion(storedSnapshot?.chartConfigVersion);
+	if (storedProjectIsNewer && typeof onNewerProject === 'function') {
+		onNewerProject(newerStoredProjectError());
 	}
 
 	if (!storedSnapshot && isPersistenceAvailable()) {
@@ -172,12 +201,31 @@ async function restoreState({ applyStateSnapshot, transformPanel, onError }) {
 }
 
 /**
- * Persist a state snapshot to the active project backend.
+ * Persist a state snapshot to the active project backend. Refused, without a
+ * write, while the stored project is from a newer CHIVE (see `hydrateState`).
  *
  * @param {Partial<AppState>} snapshot
  * @returns {Promise<{ ok: boolean, error?: Error }>}
  */
-export async function persistState(snapshot) {
+export function persistState(snapshot) {
+	if (storedProjectIsNewer) {
+		// Not a diagnostic error: every debounced save would log the same entry.
+		lastSave = { status: 'blocked', t: Date.now() };
+		return Promise.resolve({ ok: false, error: newerStoredProjectError() });
+	}
+	// A plain function, not `async`: returning writeProject's promise from an
+	// async function would add microtask turns before auto-save sees it settle.
+	return writeProject(snapshot);
+}
+
+/**
+ * The write behind `persistState`, without the newer-project guard. Only an
+ * operation that replaces the stored project on purpose calls it directly.
+ *
+ * @param {Partial<AppState>} snapshot
+ * @returns {Promise<{ ok: boolean, error?: Error }>}
+ */
+async function writeProject(snapshot) {
 	if (!snapshot || typeof snapshot !== 'object') {
 		return finishSave('failed', new Error('No state snapshot was provided'));
 	}
@@ -259,6 +307,15 @@ export async function importProjectBytes(bytes, { applyStateSnapshot, transformP
 				'Work-only project imports are not supported yet',
 			);
 		}
+		// Refuse rather than load: settings this build does not know would fall
+		// back to defaults, and the import saves that lossy copy as the browser
+		// project.
+		if (isNewerChartConfigVersion(storedSnapshot?.chartConfigVersion)) {
+			throw namedError(
+				PROJECT_IMPORT_ERROR_NAMES.NEWER_VERSION,
+				`Project chart config version ${storedSnapshot.chartConfigVersion} is newer than this build reads`,
+			);
+		}
 
 		const normalized = normalizeStoredSnapshot(storedSnapshot, { transformPanel });
 		if (!hasHydratableState(normalized, null)) {
@@ -266,7 +323,9 @@ export async function importProjectBytes(bytes, { applyStateSnapshot, transformP
 		}
 		const importPanel = normalized.panel || createEmptyPanelSnapshot();
 
-		const persistResult = await persistState({
+		// The user chose to replace the browser project, so a newer stored
+		// project does not block this write, and saves resume after it.
+		const persistResult = await writeProject({
 			data: normalized.data,
 			panel: importPanel,
 			ui: {},
@@ -274,6 +333,7 @@ export async function importProjectBytes(bytes, { applyStateSnapshot, transformP
 		if (!persistResult.ok) {
 			return { ok: false, error: errorFrom(persistResult.error, 'Project import save failed') };
 		}
+		storedProjectIsNewer = false;
 
 		applyStateSnapshot({
 			data: normalized.data,
@@ -314,6 +374,10 @@ export async function clearPersistedState() {
 
 	// A backend that resolves without an outcome predates the reporting contract;
 	// treat a clean resolution as success rather than inventing a failure.
-	if (!projectOutcome || projectOutcome.ok !== false) return { ok: true };
+	if (!projectOutcome || projectOutcome.ok !== false) {
+		// The newer project is gone, so nothing is left to protect.
+		storedProjectIsNewer = false;
+		return { ok: true };
+	}
 	return { ok: false, reason: projectOutcome.reason || 'error' };
 }
