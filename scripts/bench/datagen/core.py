@@ -1,5 +1,6 @@
 """Generate the eight-column core dataset in nested, reproducible prefixes."""
 
+import math
 from typing import TextIO
 
 import numpy as np
@@ -15,16 +16,17 @@ SCALE = 1_000_000
 
 # Stream IDs stay fixed even if a column is added or moved in the CSV.
 STREAMS = {"category": 1, "x": 2, "y": 3, "z": 4, "value": 5, "source": 6, "target": 7}
-COLUMNS = ("category", "group", "x", "y", "z", "value", "source", "target")
+LABEL_FORMATS = {"category": "C%02d", "group": "G%02d", "source": "N%03d", "target": "N%03d"}
 type Columns = dict[str, np.ndarray]
 
 
-def _stream(name: str) -> Generator:
-    return Generator(PCG64(SeedSequence(SEED, spawn_key=(STREAMS[name],))))
+def stream(name: str, *keys: int) -> Generator:
+    """Derive a column's stream, optionally with a separate key for a transformation."""
+    return Generator(PCG64(SeedSequence(SEED, spawn_key=(STREAMS[name], *keys))))
 
 
 def _categories(size: int) -> np.ndarray:
-    rng = _stream("category")
+    rng = stream("category")
     codes = np.empty(size, dtype=np.uint8)
     for start in range(0, size, CATEGORIES):
         block = codes[start : start + CATEGORIES]
@@ -33,7 +35,7 @@ def _categories(size: int) -> np.ndarray:
 
 
 def _edges(size: int) -> tuple[np.ndarray, np.ndarray]:
-    sources, targets = _stream("source"), _stream("target")
+    sources, targets = stream("source"), stream("target")
     source = np.empty(size, dtype=np.uint8)
     target = np.empty_like(source)
     for start in range(0, size, NODES):
@@ -57,14 +59,23 @@ def generate(size: int) -> Columns:
     }
     for name, upper in UPPER_BOUNDS.items():
         # Draw millionths so rounding cannot create a value at the excluded endpoint.
-        data[name] = _stream(name).integers(SCALE, upper * SCALE, size) / SCALE
+        data[name] = stream(name).integers(SCALE, upper * SCALE, size) / SCALE
     data["source"], data["target"] = _edges(size)
     return data
 
 
 def write_csv(stream: TextIO, data: Columns) -> None:
     """Write fixed-width labels and six decimal places to an LF text stream."""
-    stream.write(",".join(COLUMNS) + "\n")
-    rows = zip(*(data[name] for name in COLUMNS), strict=True)
-    pattern = "C%02d,G%02d,%.6f,%.6f,%.6f,%.6f,N%03d,N%03d\n"
-    stream.writelines(pattern % row for row in rows)
+    stream.write(",".join(data) + "\n")
+    formats = [
+        "%s" if values.dtype.kind == "O" else LABEL_FORMATS.get(name, "%.6f")
+        for name, values in data.items()
+    ]
+    rows = zip(*data.values(), strict=True)
+    if any(values.dtype.kind == "f" and np.isnan(values).any() for values in data.values()):
+        for row in rows:
+            fields = ("" if math.isnan(v) else fmt % v for fmt, v in zip(formats, row))
+            stream.write(",".join(fields) + "\n")
+    else:
+        pattern = ",".join(formats) + "\n"
+        stream.writelines(pattern % row for row in rows)
