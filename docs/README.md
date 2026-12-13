@@ -38,6 +38,8 @@ project overview; the sections below point to the deeper guides by reader goal.
   ownership, naming conventions, and responsive breakpoints.
 - [Browser support policy](development/browser-support.md): Baseline adoption,
   fallbacks, and raw-static constraints.
+- The [performance standard](development/performance-standard.md) describes
+  how to measure capacity and choose fixed chart rendering limits.
 
 ## Add Charts, Datasets, Or Translations
 
