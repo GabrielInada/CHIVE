@@ -595,7 +595,7 @@ const bucketAt = z => Math.min(
 );
 ```
 
-The browser-local setting under **Settings > Performance** chooses which function
+The browser-local setting under **Settings → Performance** chooses which function
 drives surface grouping. Optimized groups every leaf whose mean z lands in the same
 bucket and fills the group with the bucket-center color. Full ramp groups leaves only
 when `colorAt(meanZ)` returns the same final CSS color string. Both paths merge each
@@ -784,7 +784,7 @@ through a hand-picked elevation gradient (the hypsometric tint of section 2.7).
 
 ### 8.2 Browser-local rendering-mode tradeoff
 
-The setting under **Settings > Performance** selects one of two fill-color policies:
+The setting under **Settings → Performance** selects one of two fill-color policies:
 
 - **Optimized** quantizes the ramp into 128 buckets (section 7.7). A leaf receives
   its bucket's center color: `sampleRamp((bucket + 0.5) / 128)`. The normalized

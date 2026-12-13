@@ -103,6 +103,19 @@ describe('settingsDialog', () => {
 		expect(network.checked).toBe(true);
 	});
 
+	it('ignores a pending confirmation after the settings dialog closes', async () => {
+		const onChange = vi.fn();
+		const renderLimitsField = createRenderLimitsField(limits, onChange);
+		const settings = openDialog({ renderLimitsField });
+
+		renderLimitsField.querySelector('[value="network"]').click();
+		settings.close();
+		document.querySelector('.confirm-dialog .btn-primary').click();
+		await flushMicrotasks();
+
+		expect(onChange).not.toHaveBeenCalled();
+	});
+
 	it('confirms disabling all remaining limits once and restores them in one action', async () => {
 		const onRenderLimitsChange = vi.fn();
 		openDialog({ renderLimitsField: createRenderLimitsField({ ...limits, tin: false }, onRenderLimitsChange) });

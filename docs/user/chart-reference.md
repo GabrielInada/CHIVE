@@ -201,7 +201,7 @@ keeps the selection, so switching back restores it.
 - **Optional settings:** fill mode (smooth / flat), subdivision depth, color ramp presets
   (viridis, plasma, magma, inferno, turbo, grays, terrain, custom), gradient colors and
   distribution, isolines, threshold line, edges, points, hull, and Z labels.
-- **Browser rendering mode:** **Settings > Performance** selects Optimized (at most
+- **Browser rendering mode:** **Settings → Performance** selects Optimized (at most
   128 surface color groups) or Full ramp (exact computed ramp colors with potentially
   more SVG paths). The [TIN surface detail limit](guide.md#rendering-limits)
   works independently of the color mode.

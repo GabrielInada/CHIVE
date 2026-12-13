@@ -51,10 +51,16 @@ afterEach(() => {
 	document.body.replaceChildren();
 });
 
+it('ignores allowFullRender in saved TIN config in both the workspace and panel', () => {
+	const saved = { ...config, subdivisionDepth: 4, allowFullRender: true };
+	expect(renderTinInto(mount(), { rows, config: saved }).surfaceLeafCount).toBe(256);
+	const panel = getPanelChartRenderer('tin')(mount(), { type: 'tin', config: saved, dataSnapshot: rows });
+	expect(panel.surfaceLeafCount).toBe(256);
+});
+
 it('restores requested TIN detail in the workspace and panel without changing flat surfaces', () => {
 	const container = mount();
-	const smooth = { ...config, subdivisionDepth: 4, allowFullRender: true };
-	expect(renderTinInto(container, { rows, config: smooth }).surfaceLeafCount).toBe(256);
+	const smooth = { ...config, subdivisionDepth: 4 };
 	setRenderLimits({ tin: false });
 	expect(renderTinInto(container, { rows, config: smooth }).surfaceLeafCount).toBe(1024);
 	const panel = getPanelChartRenderer('tin')(mount(), { type: 'tin', config: smooth, dataSnapshot: rows });
