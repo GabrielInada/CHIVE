@@ -117,10 +117,10 @@ for the four steps below. Clear marks and measures after reading them.
 
 | Step | Start and end |
 |---|---|
-| Ingest | [`ingestFile`](../../src/services/dataIngestService.js) posts work to the worker and receives parsed rows |
-| Persist | [`persistState`](../../src/services/persistence/lifecycle.js) starts the backend write and receives acknowledgement |
-| Filter | Each [`deriveShownDataset` call](../../src/app/renderCoordinator.js) starts and returns |
-| Render | Each [`renderFull` or `renderRegions` callback](../../src/app/renderCoordinator.js) starts and returns, with the affected regions recorded |
+| `chive:ingest` | [`ingestFile`](../../src/services/dataIngestService.js) posts work to the worker and receives parsed rows |
+| `chive:persist` | [`persistState`](../../src/services/persistence/lifecycle.js) starts the backend write and receives acknowledgement |
+| `chive:filter` | Each [`deriveShownDataset` call](../../src/app/renderCoordinator.js) starts and returns |
+| `chive:render` | Each [`renderFull` or `renderRegions` callback](../../src/app/renderCoordinator.js) starts and returns, with the affected regions recorded |
 
 A synchronous render pass can finish before paint. Use
 [Event Timing](https://www.w3.org/TR/event-timing/) for supported inputs
@@ -132,3 +132,27 @@ Sum the time beyond 50 ms in each [long task](https://www.w3.org/TR/longtasks-1/
 Report [long animation frames](https://developer.chrome.com/docs/web-platform/long-animation-frames)
 separately to avoid counting the same stall twice. Once the chart settles,
 capture `JSHeapUsedSize` and `Nodes` with DevTools `Performance.getMetrics`.
+
+### Recording a case
+
+[Step timing](../../src/services/performanceMarks.js) is off by default.
+On the raw-static app with a dataset selected, run this in the browser
+console to inspect one full refresh.
+
+```js
+const timing = await import('./src/services/performanceMarks.js');
+timing.startPerformanceRecording();
+window.chiveDebug.refreshView();
+console.table(timing.stopPerformanceRecording());
+```
+
+Start recording before the action. For asynchronous cases, wait for the
+expected result and any save acknowledgement before stopping. The ingest
+interval includes time spent waiting for row-count confirmation, so answer
+prompts automatically. Dataset joins and project replacement are excluded.
+
+Stopping returns completed steps in start order and clears their timeline
+entries. Late replies cannot enter the next recording. Each step reports
+`startTime` and `duration` in milliseconds and `detail.ok` for its outcome.
+A render also lists the requested regions in `detail.regions`. Its duration
+includes any filter step inside it. Adding the two would count that work twice.

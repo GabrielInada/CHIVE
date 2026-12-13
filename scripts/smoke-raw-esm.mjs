@@ -464,6 +464,20 @@ async function run(cdp, page, origin, workDir, sessionNames) {
 		for (const entry of errors) report('app', `error log: ${entry.type} ${entry.name}: ${entry.message}`);
 	});
 
+	await step('render timings retain their details when read from Chrome', async () => {
+		const entries = await evaluate(cdp, page, `(async () => {
+			const timing = await import('./src/services/performanceMarks.js');
+			timing.startPerformanceRecording();
+			window.chiveDebug.refreshView();
+			return timing.stopPerformanceRecording();
+		})()`);
+		const render = entries.find(entry => entry.name === 'chive:render');
+		const filter = entries.find(entry => entry.name === 'chive:filter');
+		if (!render?.detail?.ok || !render.detail.regions?.includes('workspace') || !filter?.detail?.ok) {
+			report('timing', 'missing render regions or step outcome after serialization');
+		}
+	});
+
 	await step('about.html boots', async () => {
 		await navigate(cdp, page, `${origin}/about.html`);
 		await waitFor(cdp, page, 'about shell', `(() => document.getElementById('app-shell')?.hidden === false

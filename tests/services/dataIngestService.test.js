@@ -9,6 +9,7 @@ import {
 	__setIngestWorkerFactoryForTesting,
 } from '../../src/services/dataIngestService.js';
 import { t } from '../../src/services/i18nService.js';
+import { startPerformanceRecording, stopPerformanceRecording } from '../../src/services/performanceMarks.js';
 
 class MockWorker {
 	constructor() {
@@ -45,7 +46,40 @@ describe('ingestFile', () => {
 	});
 
 	afterEach(() => {
+		stopPerformanceRecording();
 		__setIngestWorkerFactoryForTesting(null);
+	});
+
+	it('times the file request through progress and row confirmation until the final reply', async () => {
+		startPerformanceRecording();
+		const ingest = ingestFile({ kind: 'csv', text: 'x\n1' }, { onRowCount: () => true });
+		await Promise.resolve();
+		const { id } = worker.postMessages[0];
+		const continued = new Promise(resolve => worker.onPost(resolve));
+		worker.emit({ id, type: 'progress', stage: 'parsing', percent: 30 });
+		worker.emit({ id, type: 'row-count', rowCount: 1, columnCount: 1 });
+		await expect(continued).resolves.toMatchObject({ id, type: 'continue' });
+		expect(globalThis.performance.getEntriesByName('chive:ingest')).toEqual([]);
+		worker.emit({ id, type: 'done', result: { rows: [{ x: 1 }] } });
+		expect((await ingest).ok).toBe(true);
+
+		expect(stopPerformanceRecording()).toMatchObject([{ name: 'chive:ingest', detail: { ok: true } }]);
+	});
+
+	it('marks an aborted request as failed and ignores joins and work cancelled before posting', async () => {
+		startPerformanceRecording();
+		const controller = new AbortController();
+		const config = { signal: controller.signal };
+		const input = { kind: 'csv', text: 'x\n1' };
+		const ingest = ingestFile(input, config);
+		await Promise.resolve();
+		controller.abort();
+		await ingest;
+		await ingestFile(input, config);
+		worker.onPost(({ id }) => queueMicrotask(() => worker.emit({ id, type: 'done', result: {} })));
+		await joinDatasetsInWorker({});
+
+		expect(stopPerformanceRecording()).toMatchObject([{ name: 'chive:ingest', detail: { ok: false } }]);
 	});
 
 	it('forwards progress messages and resolves with the worker result on done', async () => {
