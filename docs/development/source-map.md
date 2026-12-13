@@ -46,7 +46,8 @@ file history, decide where a file belongs.
 | `src/styles/` | CSS layer files. Source of truth: [Stylesheet organization](styles.md). |
 | `src/i18n/` | Locale JSON files. Source of truth: [Translation guide](i18n.md). |
 | `src/icons/` | App icons and static SVG assets. |
-| `scripts/` | Repository tooling run under Node, not part of the browser runtime: vendored-dependency verification and synchronization plus the canonical raw-static runtime manifest. Tests mirror this ownership under `tests/scripts/`. |
+| `scripts/` | Node tooling for vendor verification and synchronization, the runtime manifest and the raw-static smoke test. `lib/rawChrome.mjs` provides the local server and headless Chrome session shared with the benchmark. Tests mirror these tools under `tests/scripts/`. |
+| `scripts/bench/` | The [local benchmark](performance-standard.md#run-the-csv-benchmark) checks inputs, drives the app through DevTools and writes results under `bench-results/`. `datagen/` holds the separate [Python dataset generator](../../scripts/bench/datagen/README.md). |
 
 ## Naming Vocabulary
 

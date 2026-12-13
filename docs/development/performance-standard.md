@@ -5,6 +5,44 @@ This draft describes the experiments for
 [ADR-003](../decisions/003-fixed-rendering-limits.md) establishes fixed,
 experimentally determined defaults. Calibration is pending.
 
+## Run the CSV benchmark
+
+The [local runner](../../scripts/bench/run.mjs) measures core CSV upload,
+preview and auto-save. It runs one trial per size and CPU profile. Use the
+results to explore bottlenecks. Chart and interaction measurements, repeated
+trials and the reviewed baseline are still pending.
+
+Use Node 22 or later and Chrome or Chromium. Set `CHROME_PATH` if the browser
+is outside its usual install location. Generate the [core inputs](../../scripts/bench/datagen/README.md)
+once from the repository root, then run the benchmark whenever needed.
+
+```sh
+uv run --locked --project scripts/bench/datagen python -m scripts.bench.datagen
+npm run bench
+```
+
+The runner reads every size in `bench-results/datasets/manifest.json` in
+ascending order. It checks byte lengths and SHA-256 before opening Chrome.
+Use `--data-dir` for another core manifest directory. For a quick check,
+select a subset and supply the display refresh rate in Hz if known.
+
+```sh
+npm run bench -- --sizes 100,300 --refresh-hz 60
+```
+
+Each trial opens the raw app in a new browser context with empty storage
+and a 1366 × 768 viewport. The runner selects the real file input, accepts
+the app's large-data warnings, checks the imported row count and preview,
+and waits for the SQLite worker to acknowledge the automatic save.
+It keeps the first trial with a load or save over 10 s and stops that profile.
+An error or timeout also stops that profile and sets a nonzero exit code.
+
+Open the timestamped Markdown table in `bench-results/` for capacity and
+per-trial timings. The JSON beside it includes the verified inputs, version
+and machine details, page observations, heap and DOM counts, and failures.
+The physical refresh rate is `null` when omitted. The idle frame rate
+estimated from headless Chrome is a separate observation. Both files stay local.
+
 ## What to measure
 
 Report capacity for each chart, operation, profile and rendering mode.
@@ -111,6 +149,15 @@ Measure CSV load from file selection to visible table, with auto-save
 reported separately. Measure chart rendering from request to the first
 paint showing the result. For 3D scatter, wait for the loaded renderer.
 For network, measure ongoing simulation frames separately.
+
+For CSV, the page clock starts when the file input fires `change`. The
+preview fades in, so inserting a row alone is insufficient. The runner
+waits for a nontransparent data cell in the viewport and samples the next
+animation frame. This estimates visibility and can include an extra frame.
+Feedback uses the same test for the progress message. The save duration
+excludes the debounce delay. Count each long task or frame that overlaps
+the interval from file selection through both preview and save completion.
+This includes the task that dispatched `change`.
 
 Use [User Timing](https://www.w3.org/TR/user-timing/) on the main thread
 for the four steps below. Clear marks and measures after reading them.

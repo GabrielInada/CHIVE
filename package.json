@@ -12,6 +12,7 @@
     "test:coverage": "vitest run --coverage",
     "test:watch": "vitest",
     "smoke": "node scripts/smoke-raw-esm.mjs",
+    "bench": "node scripts/bench/run.mjs",
     "lint": "eslint . --max-warnings 0",
     "lint:fix": "eslint . --fix",
     "lint:css": "stylelint \"src/styles/**/*.css\"",
