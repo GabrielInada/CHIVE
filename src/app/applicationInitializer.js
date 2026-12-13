@@ -28,6 +28,8 @@ import { initializeDomBindings } from './domBindings.js';
 import { clearStoredProjectData } from './bindings/clearStoredData.js';
 import { initializeSharedPage } from './sharedPageInitializer.js';
 import { SETTINGS_CHANGE_EVENT } from '../config/settings.js';
+import { getRenderLimits, setRenderLimits } from '../charts/shared/renderBudget.js';
+import { createRenderLimitsField } from '../features/settings/renderLimitsField.js';
 import { showFeedback, showError, showErrorOnce } from '../ui/feedback.js';
 import { observeWidth } from '../ui/observeWidth.js';
 import {
@@ -61,6 +63,9 @@ export async function initializeApplication() {
 	// inert until revealPageShell() below, so the clear action is not a recovery
 	// route for a startup that never completes.
 	await initializeSharedPage({
+		createRenderLimitsField: () => createRenderLimitsField(getRenderLimits(), changes => {
+			if (setRenderLimits(changes)) scheduleFullRefresh();
+		}),
 		onClearStoredData: () => clearStoredProjectData({
 			withSavesSuspended: operation => (
 				autoSaveController

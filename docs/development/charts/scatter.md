@@ -350,7 +350,9 @@ which passes config unchanged and supplies a separate context with localized tex
 `axisTypes` from `columnTypeByName`, callbacks and render-budget approval to
 `renderScatterPlot`. On failure the presentation flow shows
 `chive-chart-empty-scatter-log` for `log-no-positive`, else `chive-chart-empty-scatter`,
-in both the workspace and Panel. Sampling notices keep their existing approval flow.
+in both the workspace and Panel. The [render budget](../../../src/charts/shared/renderBudget.js)
+accepts an individual container approval or a page-wide override for scatter.
+Restoring the scatter limit clears both for that chart type.
 
 ### 6.2 Panel view
 

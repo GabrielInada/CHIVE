@@ -615,12 +615,11 @@ claim that raw-coordinate triangulation would be equivalent.
 
 ### 7.9 Effective depth (`resolveSurfaceDepth`)
 
-Before subdividing, the renderer resolves the actual depth to use. This is an
-pure helper exported by [math.js](../../../src/charts/tin/math.js) so it can be
-unit-tested without a DOM:
+Before subdividing, the renderer resolves the actual depth with the pure
+helper in [math.js](../../../src/charts/tin/math.js).
 
 ```js
-resolveSurfaceDepth({ requestedDepth, fillMode, zMin, zMax, triangleCount })
+resolveSurfaceDepth({ requestedDepth, fillMode, zMin, zMax, triangleCount, allowFullRender })
 ```
 
 Policy, in order:
@@ -630,9 +629,13 @@ Policy, in order:
    mode, so subdivision adds nothing.
 2. Otherwise clamp the requested depth to `[minSubdivisionDepth, maxSubdivisionDepth]`
    (0–4) via `clampDepth`.
-3. **Leaf budget:** while `triangleCount * 4 ** depth > TIN_CHART.maxSurfaceLeaves`,
-   decrement depth (floored at 0). This caps total geometry work on very large
-   renders. Uploads above `LARGE_FILE_WARNING_BYTES` (15 MiB) or
+3. If the user has turned off the [TIN surface detail limit](../../user/guide.md#rendering-limits),
+   presentation passes `allowFullRender` through the render context and the
+   resolver returns the clamped depth.
+4. Otherwise, while `triangleCount * 4 ** depth > TIN_CHART.maxSurfaceLeaves`,
+   decrement depth down to zero. The base mesh alone can exceed this budget.
+
+   Uploads above `LARGE_FILE_WARNING_BYTES` (15 MiB) or
    `LARGE_DATASET_WARNING_CELLS` (2400000 rows × columns) prompt for
    confirmation; users can approve larger inputs. Those thresholds do not bound
    rendering work. A large dataset can still be expensive to triangulate,
@@ -795,7 +798,8 @@ The setting under **Settings > Performance** selects one of two fill-color polic
 
 The choice is browser-local, not project or dataset config. Workspace and panel
 rendering use the current browser's mode, while captured panel data/config remain
-detached from the active dataset. Both modes use the same adaptive depth budget. Flat fill uses the selected
+detached from the active dataset. Both modes respect the page's surface detail
+setting. Flat fill uses the selected
 grouping policy, and constant-z surfaces paint at the ramp's low color in either
 mode. These behaviors are covered by renderer and presentation tests.
 
@@ -842,8 +846,8 @@ Supporting choices:
   uses a `Map` keyed by exact CSS color. Numeric bucket order and first-color encounter
   order keep output deterministic without sorting.
 - **2dp coordinates** (`fmtCoord`) keep each `d` string compact.
-- **Leaf budget** (`maxSurfaceLeaves`, section 7.9) bounds total work for huge
-  datasets.
+- **Leaf budget** (`maxSurfaceLeaves`, section 7.9) reduces subdivision work by
+  default. Each additional depth level multiplies the leaf count by four.
 
 ### 9.3 What it does and doesn't fix
 

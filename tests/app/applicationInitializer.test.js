@@ -138,6 +138,21 @@ describe('application initializer', () => {
 		expect(mocks.setupStateSubscriptions).not.toHaveBeenCalled();
 	});
 
+	it('applies render limits to the current page in a single refresh per change', async () => {
+		document.body.innerHTML = '<div id="file-info"></div>';
+		const { initializeApplication } = await importInitializer();
+		await initializeApplication();
+		const { createRenderLimitsField } = mocks.initSettingsController.mock.calls[0][0];
+		const field = createRenderLimitsField();
+		document.body.appendChild(field);
+		expect(field.querySelectorAll(':checked')).toHaveLength(4);
+		field.querySelector('button').click();
+		document.querySelector('.confirm-dialog .btn-primary').click();
+		await Promise.resolve();
+		expect(createRenderLimitsField().querySelectorAll(':checked')).toHaveLength(0);
+		expect(mocks.scheduleFullRefresh).toHaveBeenCalledOnce();
+	});
+
 	it('preserves hydration, controller, subscription, autosave, and render order', async () => {
 		document.body.innerHTML = '<div id="file-info"></div>';
 		const listeners = new Map();

@@ -4,6 +4,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import en from '../../../src/i18n/en.json';
 import ptBR from '../../../src/i18n/pt-BR.json';
 import { CHART_DEFINITIONS } from '../../../src/config/charts/definitions.js';
+import { SCATTER3D_CHART } from '../../../src/config/charts/definitions/scatter3d.js';
+import { setRenderLimits } from '../../../src/charts/shared/renderBudget.js';
 import { renderScatter3dInto } from '../../../src/charts/scatter3d/presentation.js';
 import { clearChartContainer } from '../../../src/charts/shared/containerLifecycle.js';
 
@@ -35,8 +37,31 @@ beforeEach(() => {
 	vi.spyOn(window.HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ fillText: vi.fn() });
 });
 afterEach(() => {
+	setRenderLimits({ scatter3d: true });
 	clearChartContainer(container);
 	vi.restoreAllMocks();
+});
+
+it('draws all valid points only while the session allows it, ignoring saved overrides', async () => {
+	const count = SCATTER3D_CHART.maxPoints + 1;
+	const rows = Array.from({ length: count }, (_, i) => ({ x: i, y: i, z: i }));
+	rows.push({ x: '', y: 0, z: 0 });
+	const config = { x: 'x', y: 'y', z: 'z', allowFullRender: true };
+	for (const limited of [false, true]) {
+		setRenderLimits({ scatter3d: limited });
+		renderScatter3dInto(container, { config, rows });
+		await vi.dynamicImportSettled();
+		const [scene] = runtime.render.mock.lastCall;
+		const points = scene.children.find(child => child.isPoints);
+		const drawn = points.geometry.getAttribute('position').count;
+		if (limited) {
+			expect(drawn).toBeGreaterThan(0);
+			expect(drawn).toBeLessThanOrEqual(SCATTER3D_CHART.maxPoints);
+		} else {
+			expect(drawn).toBe(count);
+		}
+		expect(Boolean(container.querySelector('.chart-sampling-notice'))).toBe(limited);
+	}
 });
 
 it.each(['en', 'pt-BR'])('renders stored settings and accessible interaction labels in %s', async locale => {

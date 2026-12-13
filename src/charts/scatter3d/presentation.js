@@ -7,6 +7,7 @@
 
 import { t } from '../../services/i18nService.js';
 import { ok } from '../../utils/result.js';
+import { hasFullRenderApproval } from '../shared/renderBudget.js';
 import { CHART_DISPOSE_HOOK, clearChartContainer, showChartMessage } from '../shared/containerLifecycle.js';
 
 const RENDER_TOKEN = '__chiveScatter3dRenderToken__';
@@ -54,6 +55,7 @@ export function renderScatter3dInto(container, { rows, config }) {
 			if (container[RENDER_TOKEN] !== token || !container.isConnected) return;
 			loading = false;
 			const result = renderScatter3dChart(container, rows, config, {
+				allowFullRender: hasFullRenderApproval(container, 'scatter3d'),
 				labels: {
 					controlsInstructions: t('chive-chart-scatter3d-controls-instructions'),
 					contextLost: t('chive-chart-scatter3d-context-lost'),

@@ -4,8 +4,8 @@
  *
  * Callback-driven modal for global preferences, opened by the settings
  * controller from the shared header on every page. Renders up to four sections
- * in one scrollable body: General (interface language), Performance (TIN color
- * rendering), Storage (quota status), and Data (clearing stored project data).
+ * in one scrollable body: General (interface language), Performance (chart limits
+ * and TIN colors), Storage (quota status), and Data (clearing stored project data).
  * Changes apply immediately through the provided callbacks; there is no
  * Save/Cancel transaction, and the component owns no storage.
  *
@@ -56,6 +56,7 @@ function createSection(titleKey) {
  * @param {Object} args
  * @param {string} args.locale - Currently active locale code.
  * @param {string} args.tinColorRendering - Current TIN color-rendering mode.
+ * @param {HTMLFieldSetElement} [args.renderLimitsField] - Application page only.
  * @param {(locale: string) => Promise<{ ok: boolean }>} args.onLocaleChange - Applied asynchronously; the dialog stays open.
  * @param {(mode: string) => void} args.onTinColorRenderingChange - Applied immediately.
  * @param {() => Promise<{ ok: boolean, usage?: number, quota?: number, persisted?: boolean, reason?: string }>} args.onGetStorageStatus
@@ -67,6 +68,7 @@ function createSection(titleKey) {
 export function openSettingsDialog({
 	locale,
 	tinColorRendering,
+	renderLimitsField,
 	onLocaleChange,
 	onTinColorRenderingChange,
 	onGetStorageStatus,
@@ -152,8 +154,9 @@ export function openSettingsDialog({
 	generalSection.appendChild(languageControl);
 	body.appendChild(generalSection);
 
-	// Performance: TIN color rendering.
 	const { section: performanceSection } = createSection('chive-settings-section-performance');
+	if (renderLimitsField) performanceSection.appendChild(renderLimitsField);
+
 	const tinField = document.createElement('fieldset');
 	tinField.className = 'settings-fieldset';
 	const tinLegend = document.createElement('legend');

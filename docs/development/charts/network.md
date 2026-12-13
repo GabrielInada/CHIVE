@@ -229,8 +229,9 @@ which passes config unchanged and supplies localized text, callbacks and render-
 approval in a separate context to `renderNetworkGraph`. Its options module reads the stored
 `weight` and `group` keys; filter tooltips use `config.source` and `config.target`. Any
 ordinary failure shows the single `chive-chart-empty-network` message through the
-presentation flow, in both the workspace and Panel. The render-budget approval notice
-keeps its own existing handling.
+presentation flow, in both the workspace and Panel. With the network limit on,
+exceeding either the node or link budget requires approval for the container.
+The [page override](../../user/guide.md#rendering-limits) covers both budgets.
 
 ### 6.2 Panel view
 

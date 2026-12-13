@@ -33,8 +33,8 @@ export function clampDepth(value) {
  *
  * Flat mode and constant-Z surfaces collapse to depth 0 (every leaf would share a
  * single color bucket, so subdivision adds nothing). Otherwise the requested depth
- * is clamped to the configured bounds and then stepped down until the leaf count
- * fits the surface budget, which bounds the geometry/path work for large datasets.
+ * is clamped to the configured bounds. By default, reduce depth to fit the
+ * surface budget or stop at the base mesh.
  *
  * @param {Object} args
  * @param {number} args.requestedDepth
@@ -42,11 +42,13 @@ export function clampDepth(value) {
  * @param {number} args.zMin
  * @param {number} args.zMax
  * @param {number} args.triangleCount - Base Delaunay triangle count.
+ * @param {boolean} [args.allowFullRender] - Keep the requested detail within the supported depth range.
  * @returns {number} Effective depth, never negative.
  */
-export function resolveSurfaceDepth({ requestedDepth, fillMode, zMin, zMax, triangleCount }) {
+export function resolveSurfaceDepth({ requestedDepth, fillMode, zMin, zMax, triangleCount, allowFullRender }) {
 	if (fillMode === 'flat' || zMin === zMax) return 0;
 	let depth = clampDepth(requestedDepth);
+	if (allowFullRender) return depth;
 	while (depth > 0 && triangleCount * 4 ** depth > TIN_CHART.maxSurfaceLeaves) {
 		depth--;
 	}

@@ -11,6 +11,13 @@ import { CHART_DEFINITIONS } from '../../../src/config/charts/definitions.js';
 import { setTinColorRendering } from '../../../src/services/settingsService.js';
 import { getPanelChartRenderer } from '../../../src/charts/registries/panel.js';
 import { renderTinInto } from '../../../src/charts/tin/presentation.js';
+import { setRenderLimits } from '../../../src/charts/shared/renderBudget.js';
+
+// Keep the default depth of three and make depth four exceed the fixture's budget.
+vi.mock('../../../src/config/charts/definitions/tin.js', async importOriginal => {
+	const definitions = await importOriginal();
+	return { ...definitions, TIN_CHART: { ...definitions.TIN_CHART, maxSurfaceLeaves: 256 } };
+});
 
 vi.mock('../../../src/services/i18nService.js', () => ({
 	t: key => key,
@@ -39,8 +46,23 @@ function surfaceFills(container) {
 }
 
 afterEach(() => {
+	setRenderLimits({ tin: true });
 	setTinColorRendering('optimized');
 	document.body.replaceChildren();
+});
+
+it('restores requested TIN detail in the workspace and panel without changing flat surfaces', () => {
+	const container = mount();
+	const smooth = { ...config, subdivisionDepth: 4, allowFullRender: true };
+	expect(renderTinInto(container, { rows, config: smooth }).surfaceLeafCount).toBe(256);
+	setRenderLimits({ tin: false });
+	expect(renderTinInto(container, { rows, config: smooth }).surfaceLeafCount).toBe(1024);
+	const panel = getPanelChartRenderer('tin')(mount(), { type: 'tin', config: smooth, dataSnapshot: rows });
+	expect(panel.surfaceLeafCount).toBe(1024);
+	const flat = { ...smooth, fillMode: 'flat' };
+	expect(renderTinInto(container, { rows, config: flat }).surfaceLeafCount).toBe(4);
+	setRenderLimits({ tin: true });
+	expect(renderTinInto(container, { rows, config: smooth }).surfaceLeafCount).toBe(256);
 });
 
 describe('TIN presentation color rendering', () => {

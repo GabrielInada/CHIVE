@@ -7,8 +7,10 @@ vi.mock('../../../src/services/i18nService.js', () => ({
 }));
 
 import { openSettingsDialog } from '../../../src/features/settings/settingsDialog.js';
+import { createRenderLimitsField } from '../../../src/features/settings/renderLimitsField.js';
 
 const openHandles = [];
+const limits = { scatter: true, scatter3d: true, network: true, tin: true };
 
 function openDialog(overrides = {}) {
 	const handle = openSettingsDialog({
@@ -69,6 +71,60 @@ describe('settingsDialog', () => {
 		// Without the injected callback there is no Data section. This is the
 		// About-page shape, where nothing may reach persistence or state.
 		expect(dialog.querySelector('.settings-data-clear')).toBeNull();
+		expect(dialog.querySelector('.settings-limits')).toBeNull();
+	});
+
+	it('warns before lifting a chart limit, preserves it on cancel and restores it immediately', async () => {
+		const onRenderLimitsChange = vi.fn();
+		openDialog({ renderLimitsField: createRenderLimitsField(Object.freeze({ ...limits }), onRenderLimitsChange) });
+		const field = document.querySelector('fieldset.settings-limits');
+		expect(field.querySelector('legend').textContent).toBe('t:chive-settings-limits');
+		const inputs = [...field.querySelectorAll('input[type="checkbox"]')];
+		expect(inputs.map(input => input.value)).toEqual(Object.keys(limits));
+		expect(inputs.every(input => input.checked && input.labels.length === 1)).toBe(true);
+
+		const network = field.querySelector('[value="network"]');
+		network.click();
+		expect(document.querySelector('.confirm-dialog-message').textContent).toBe('t:chive-settings-limits-warning');
+		expect(onRenderLimitsChange).not.toHaveBeenCalled();
+		document.querySelector('.confirm-dialog .btn-secondary').click();
+		await flushMicrotasks();
+		expect(network.checked).toBe(true);
+		expect(onRenderLimitsChange).not.toHaveBeenCalled();
+
+		network.click();
+		document.querySelector('.confirm-dialog .btn-primary').click();
+		await flushMicrotasks();
+		expect(inputs.map(input => input.checked)).toEqual([true, true, false, true]);
+		expect(onRenderLimitsChange).toHaveBeenCalledWith({ network: false });
+		network.click();
+		expect(document.querySelector('.confirm-dialog')).toBeNull();
+		expect(onRenderLimitsChange).toHaveBeenLastCalledWith({ network: true });
+		expect(network.checked).toBe(true);
+	});
+
+	it('confirms disabling all remaining limits once and restores them in one action', async () => {
+		const onRenderLimitsChange = vi.fn();
+		openDialog({ renderLimitsField: createRenderLimitsField({ ...limits, tin: false }, onRenderLimitsChange) });
+		const field = document.querySelector('.settings-limits');
+		const button = field.querySelector('button');
+		expect(button.dataset.i18n).toBe('chive-settings-limits-disable-all');
+		button.click();
+		document.querySelector('.confirm-dialog .btn-secondary').click();
+		await flushMicrotasks();
+		expect(onRenderLimitsChange).not.toHaveBeenCalled();
+		expect(field.querySelectorAll(':checked')).toHaveLength(3);
+		button.click();
+		document.querySelector('.confirm-dialog .btn-primary').click();
+		await flushMicrotasks();
+		expect(onRenderLimitsChange).toHaveBeenCalledOnce();
+		expect(onRenderLimitsChange).toHaveBeenCalledWith({ scatter: false, scatter3d: false, network: false, tin: false });
+		expect(field.querySelectorAll(':checked')).toHaveLength(0);
+		expect(button.dataset.i18n).toBe('chive-settings-limits-enable-all');
+		button.click();
+		expect(onRenderLimitsChange).toHaveBeenLastCalledWith(limits);
+		expect(field.querySelectorAll(':checked')).toHaveLength(4);
+		expect(document.querySelector('.settings-segmented input:checked').value).toBe('optimized');
 	});
 
 	it('preselects the current locale and the stored TIN mode', () => {
