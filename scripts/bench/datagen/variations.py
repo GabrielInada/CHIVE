@@ -74,9 +74,7 @@ def _categories(size: int, variant: Variation) -> core.Columns:
 
 
 def _coordinates(size: int, name: str, params: dict) -> core.Columns:
-    if name == "gaussian-clusters":
-        # Share the cluster center across axes, but draw noise independently.
-        means = core.stream("x", 1).choice(params["centers"], size)
+    means = None
     result = {}
     for axis in ("x", "y", "z"):
         rng = core.stream(axis)
@@ -84,8 +82,13 @@ def _coordinates(size: int, name: str, params: dict) -> core.Columns:
             values = rng.lognormal(params["mu"], params["sigma"], size)
         elif name == "pareto":
             values = params["lower"] * (1 + rng.pareto(params["shape"], size))
-        else:
+        elif name == "gaussian-clusters":
+            # Share each row's center across axes, but draw noise independently.
+            if means is None:
+                means = core.stream("x", 1).choice(params["centers"], size)
             values = rng.normal(means, params["sigma"])
+        else:
+            raise ValueError(f"Unknown distribution: {name}")
         result[axis] = np.round(values, 6)
     return result
 

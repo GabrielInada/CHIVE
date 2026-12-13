@@ -1,12 +1,13 @@
 """Validate the changes relative to a fixed core sample."""
 
 import unittest
+from unittest.mock import patch
 
 import numpy as np
 from scipy import stats
 
 from scripts.bench.datagen import core
-from scripts.bench.datagen.variations import VARIANTS, vary
+from scripts.bench.datagen.variations import VARIANTS, Variation, vary
 
 
 class CategoryTests(unittest.TestCase):
@@ -87,6 +88,11 @@ class NumericTests(unittest.TestCase):
         data = vary(self.data, "gaussian-clusters")
         self.assertGreater(np.corrcoef(data["x"], data["y"])[0, 1], 0.9)
         self.assertFalse(np.array_equal(data["x"], data["y"]))
+
+    def test_unimplemented_distribution_reports_its_name(self):
+        with patch.dict(VARIANTS, {"unimplemented": Variation("distribution", {})}):
+            with self.assertRaisesRegex(ValueError, "Unknown distribution: unimplemented"):
+                vary(self.data, "unimplemented")
 
     def test_spatial_cases(self):
         repeated = vary(self.data, "duplicate-points")
