@@ -1,0 +1,8 @@
+[project]
+name = "datagen"
+version = "0.1.0"
+requires-python = "==3.15.3"
+dependencies = [
+    "numpy==2.5.5",
+    "scipy==1.18.1",
+]
