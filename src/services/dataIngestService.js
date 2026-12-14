@@ -177,6 +177,13 @@ async function runDataWorker(input, config = {}) {
 		return fail(err?.message || 'worker-spawn-failed');
 	}
 
+	// The abort listener is added only after this await, so a cancel that
+	// arrived while the worker started has to be caught here.
+	if (signal?.aborted) {
+		try { worker.terminate(); } catch { /* ignore */ }
+		return fail('cancelled');
+	}
+
 	const id = generateId();
 
 	return new Promise((resolve) => {
