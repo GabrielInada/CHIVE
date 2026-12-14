@@ -3,8 +3,10 @@
 The [core series](../../../docs/decisions/001-core-benchmark-dataset.md) exercises
 all nine CHIVE workspace charts. Twenty variations isolate specific costs such
 as category skew, point geometry, and the width of the input table.
-They contain no user data. The distributions are controlled inputs for
-performance experiments and make no claims about real-world workloads.
+The files contain no user data. Their distributions may differ from those
+in real workloads. The [benchmark datasheet](../../../docs/development/benchmark-datasheet.md)
+explains how to interpret the comparisons and why we plan to add real
+datasets alongside the synthetic suite.
 
 ## Generate and test
 

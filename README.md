@@ -102,8 +102,13 @@ in [CITATION.cff](CITATION.cff).
 
 ## Future Directions
 
-Contributors can [generate the synthetic benchmark datasets locally](scripts/bench/datagen/README.md).
-We could also archive the CSV files and their SHA-256 checksums on
+CHIVE's performance benchmarks currently use only synthetic datasets.
+We plan to [run the same benchmarks on real datasets](docs/development/benchmark-datasheet.md#planned-comparisons-with-real-datasets)
+to uncover gaps in our tests and build confidence that our measurements
+reflect real-world use.
+
+Contributors can [generate the synthetic datasets locally](scripts/bench/datagen/README.md).
+We could also archive these CSV files and their SHA-256 checksums on
 [Zenodo](https://zenodo.org/). Researchers could then cite the exact dataset
 version used in a benchmark by its digital object identifier (DOI) and verify
 their downloads against the checksums.

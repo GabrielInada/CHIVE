@@ -189,6 +189,10 @@ is why we measure them separately. The 10 s failure rule is a CHIVE choice.
 
 ## Comparable runs
 
+Current benchmarks use only synthetic datasets. Report capacity for the
+tested inputs and conditions. We plan to [compare results on real datasets](benchmark-datasheet.md#planned-comparisons-with-real-datasets)
+to check how well those estimates hold across practical workloads.
+
 Use the [core chart bindings](../decisions/001-core-benchmark-dataset.md)
 and verify each CSV's SHA-256 against its manifest before measuring.
 Run the nine nested sizes from 100 to 1,000,000 rows on both profiles.
