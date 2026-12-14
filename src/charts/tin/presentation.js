@@ -4,15 +4,15 @@
  * Workspace and Panel pass stored config unchanged to the same renderer,
  * alongside presentation-owned text and runtime context. This flow also shows
  * localized empty states on both surfaces.
- * Localized axis labels and the browser-local color
- * rendering preference stay here so the renderer remains stateless: it
- * receives `colorRenderingMode` explicitly instead of reading settings.
+ * Supply localized labels, the browser's color preference and the page's
+ * full-detail approval through the context so the renderer stays stateless.
  */
 
 import { getChartCurrencies } from '../shared/currency.js';
 import { t, getLocale } from '../../services/i18nService.js';
 import { showChartMessage } from '../shared/containerLifecycle.js';
 import { getTinColorRendering } from '../../services/settingsService.js';
+import { hasFullRenderApproval } from '../shared/renderBudget.js';
 import { renderTinChart } from './renderers/svg.js';
 
 /**
@@ -24,6 +24,7 @@ import { renderTinChart } from './renderers/svg.js';
  */
 export function renderTinInto(container, { rows, config, columnCurrencyByName = {} }) {
 	const result = renderTinChart(container, rows, config, {
+		allowFullRender: hasFullRenderApproval(container, 'tin'),
 		colorRenderingMode: getTinColorRendering(),
 		axisLabels: {
 			x: config.x || t('chive-chart-control-tin-x'),

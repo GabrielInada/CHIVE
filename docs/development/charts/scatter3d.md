@@ -29,8 +29,8 @@ rotate, `+`/`-` zoom, `Home` resets.
   `(theta, phi, distance)` around the origin, converted to Cartesian on
   every input. Phi is clamped away from the poles; distance is clamped to
   the configured range.
-- **Deterministic sampling.** WebGL can draw far more points than SVG, but
-  not unbounded: above `SCATTER3D_CHART.maxPoints` the chart samples. The
+- **Deterministic sampling.** With the [3D scatter limit](../../user/guide.md#rendering-limits)
+  enabled, the chart samples above `SCATTER3D_CHART.maxPoints`. The
   rows carrying each axis min/max are force-included (de-duped by row
   position), the rest of the budget is filled by even stride across the
   whole valid set, so sorted datasets are not biased toward one end.
@@ -122,7 +122,8 @@ which `chartControlsController.js` consumes.
 [workspace registry](../../../src/charts/registries/workspace.js), which owns the
 static block's visibility and the container's min height and hands the input to
 [presentation.js](../../../src/charts/scatter3d/presentation.js): pass config unchanged
-and localized `labels` in a separate context, map fail reasons onto i18n
+and supply localized `labels` and the page's `allowFullRender` approval
+in a separate context, map fail reasons onto i18n
 keys (`no-valid-points` and `webgl-unavailable` have their own keys;
 `render-error` and bare failures use the generic one), then apply the
 post-render extras that need the ok payload: the accurate aria-label
@@ -200,8 +201,8 @@ finite.
 
 - Render-on-demand: exactly one `renderer.render` per input event, no
   persistent `requestAnimationFrame` loop.
-- The 50k point budget with stride sampling keeps the buffer upload and
-  draw call bounded; the honest notice tells the user what they see.
+- The default 50k point budget bounds the buffer upload and draw call.
+  With sampling disabled, the buffer includes every valid point.
 - The pixel-ratio cap (2) stops 3x/4x DPR screens from quadrupling the
   framebuffer.
 - Height drags re-create the renderer per throttled frame; dispose-first

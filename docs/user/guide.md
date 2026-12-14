@@ -92,10 +92,11 @@ Use the settings button in the header to change preferences that apply to the
 current browser and deployment URL.
 
 - **General** contains the interface language.
-- **Performance** contains the TIN color-rendering mode. **Optimized** is the
-  default and limits the surface to 128 color groups. **Full ramp** preserves
-  each computed ramp color but can create more SVG paths and render or export
-  more slowly. Both modes keep the adaptive surface-detail limit.
+- **Performance** includes [rendering limits](#rendering-limits) on the
+  application page. The separate **TIN color rendering** preference is
+  available on both pages. **Optimized** uses up to 128 surface color
+  groups by default. **Full ramp** preserves each computed ramp color
+  and can create more SVG paths, slowing down rendering and export.
 - **Storage** reports how much browser storage the site uses and whether stored
   projects are protected from automatic eviction, and can ask the browser for
   that protection.
@@ -105,12 +106,32 @@ current browser and deployment URL.
   open, and CHIVE reports that instead of clearing. This section is on the
   application page only.
 
-Changes apply immediately. The TIN preference survives reloads and remains
+Changes apply immediately. The TIN color preference survives reloads and remains
 separate from saved project data, but clearing this site's browser data removes
 it. It is not included in project imports, exports, or panel snapshots. See the
 [TIN chart deep dive](../development/charts/tin.md#82-browser-local-rendering-mode-tradeoff)
 for the implementation tradeoff and [Privacy and security](privacy-security.md)
 for storage details.
+
+### Rendering limits
+
+In **Settings → Performance**, all four boxes start checked. Uncheck one
+to remove its limit or select **Disable all limits**. Confirm the warning
+to redraw the workspace and panel. Large charts can slow down the page,
+exhaust memory or crash the tab. Cancel keeps the current limits.
+
+| Limit | What happens when you turn it off |
+|---|---|
+| Scatter plot | Draw every eligible point after filtering and categorical pairing. Axes and regression already use the full valid set. |
+| 3D scatter | Draw all points with valid X, Y and Z values. |
+| Network graph | Draw the full graph without asking again about node or link counts. |
+| TIN surface detail | Use the selected subdivision depth for smooth surfaces. Flat and constant-Z surfaces still need no subdivision. |
+
+These changes last until you reload the page. Check a box again to
+restore its limit immediately. When all four are off, **Enable all limits**
+restores them together. Restoring a limit also clears earlier **Attempt full
+render** approvals for that chart type. Filters, aggregation, Top N and TIN
+color rendering keep their own settings.
 
 ## Build A Dashboard Panel
 

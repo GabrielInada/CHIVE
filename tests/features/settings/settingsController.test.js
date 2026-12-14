@@ -100,6 +100,19 @@ describe('settingsController', () => {
 		expect(mocks.requestPersistentStorage).toHaveBeenCalledTimes(1);
 	});
 
+	it('reads current render limits again each time the dialog opens', async () => {
+		const createRenderLimitsField = vi.fn(() => document.createElement('fieldset'));
+		await initFreshController({ createRenderLimitsField });
+		const button = document.getElementById('btn-settings');
+		button.click();
+		const first = mocks.openSettingsDialog.mock.calls[0][0];
+		expect(first.renderLimitsField).toBe(createRenderLimitsField.mock.results[0].value);
+		first.onClose();
+		button.click();
+		expect(createRenderLimitsField).toHaveBeenCalledTimes(2);
+		expect(mocks.openSettingsDialog.mock.calls[1][0].renderLimitsField).not.toBe(first.renderLimitsField);
+	});
+
 	it('passes an injected clear callback straight through to the dialog', async () => {
 		const onClearStoredData = vi.fn().mockResolvedValue({ ok: true });
 		await initFreshController({ onClearStoredData });

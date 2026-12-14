@@ -334,7 +334,7 @@ export default [
 	// controller), so ALL of state/ is banned rather than allowing the
 	// read-only appState surface.
 	{
-		files: ['src/features/settings/settingsDialog.js'],
+		files: ['src/features/settings/settingsDialog.js', 'src/features/settings/renderLimitsField.js'],
 		rules: {
 			'no-restricted-imports': ['error', {
 				paths: BARE_IMPORT_BANS,

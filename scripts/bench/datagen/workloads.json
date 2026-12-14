@@ -1,0 +1,18 @@
+{
+    "charts": {
+        "bar": ["rows", "categories"],
+        "line": ["rows", "distribution", "order"],
+        "scatter": ["rows", "distribution"],
+        "scatter3d": ["rows", "distribution"],
+        "pie": ["rows", "categories"],
+        "bubble": ["rows", "categories"],
+        "network": ["rows", "graph"],
+        "treemap": ["rows", "categories"],
+        "tin": ["rows", "distribution", "geometry"]
+    },
+    "operations": {
+        "ingest": ["rows", "missing", "width", "textLength"],
+        "table": ["rows", "width", "textLength"],
+        "filter": ["rows", "missing"]
+    }
+}

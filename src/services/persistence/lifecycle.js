@@ -32,6 +32,7 @@ import {
 import { buildProjectFileName } from './projectFile.js';
 import { clearUiPrefs, readUiPrefs } from './uiPrefs.js';
 import { recordDiagnosticError } from '../diagnostics.js';
+import { startPerformanceStep } from '../performanceMarks.js';
 import { isNewerChartConfigVersion } from '../../domain/charts/chartConfigMigrations.js';
 
 // The worker backend runs SQLite off the main thread. It does NOT statically
@@ -223,9 +224,10 @@ export function persistState(snapshot) {
  * operation that replaces the stored project on purpose calls it directly.
  *
  * @param {Partial<AppState>} snapshot
+ * @param {{ importing?: boolean }} [options] - Exclude project replacement from save timings.
  * @returns {Promise<{ ok: boolean, error?: Error }>}
  */
-async function writeProject(snapshot) {
+async function writeProject(snapshot, { importing = false } = {}) {
 	if (!snapshot || typeof snapshot !== 'object') {
 		return finishSave('failed', new Error('No state snapshot was provided'));
 	}
@@ -234,14 +236,17 @@ async function writeProject(snapshot) {
 	}
 
 	lastSave = { status: 'pending', t: Date.now() };
+	const finishPersist = importing ? null : startPerformanceStep('persist');
 	try {
 		await activeBackend.persist(snapshot);
-		return finishSave('saved');
 	} catch (err) {
+		finishPersist?.(false);
 		const error = errorFrom(err);
 		console.warn('[chive:persist] save failed:', error);
 		return finishSave('failed', error);
 	}
+	finishPersist?.(true);
+	return finishSave('saved');
 }
 
 /**
@@ -329,7 +334,7 @@ export async function importProjectBytes(bytes, { applyStateSnapshot, transformP
 			data: normalized.data,
 			panel: importPanel,
 			ui: {},
-		});
+		}, { importing: true });
 		if (!persistResult.ok) {
 			return { ok: false, error: errorFrom(persistResult.error, 'Project import save failed') };
 		}

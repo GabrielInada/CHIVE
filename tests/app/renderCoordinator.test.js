@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
 	renderEmptyState: vi.fn(),
@@ -153,6 +153,62 @@ beforeEach(() => {
 		return id;
 	}));
 	vi.stubGlobal('cancelAnimationFrame', vi.fn(id => frames.delete(id)));
+});
+
+describe('render coordinator timings', () => {
+	let timing;
+
+	beforeEach(async () => {
+		timing = await import('../../src/services/performanceMarks.js');
+		timing.startPerformanceRecording();
+	});
+
+	afterEach(() => {
+		timing.stopPerformanceRecording();
+	});
+
+	it('measures one filter inside each full or coalesced region pass', async () => {
+		setActiveDataset();
+		const coordinator = await importCoordinator();
+		coordinator.setupStateSubscriptions();
+		coordinator.runFullRefreshNow();
+		const callbacks = stateCallbacks();
+		callbacks[mocks.STATE_EVENTS.COLUMN_SELECTION_CHANGED]();
+		callbacks[mocks.STATE_EVENTS.PREVIEW_ROWS_CHANGED]();
+		flushFrame();
+
+		const entries = timing.stopPerformanceRecording();
+		expect(entries).toMatchObject([
+			{ name: 'chive:render', detail: { ok: true, regions: ['list', 'workspace', 'controls', 'panel'] } },
+			{ name: 'chive:filter', detail: { ok: true } },
+			{ name: 'chive:render', detail: { ok: true, regions: ['workspace', 'controls'] } },
+			{ name: 'chive:filter', detail: { ok: true } },
+		]);
+	});
+
+	it('times both kinds of live derivation without counting previews as scheduled renders', async () => {
+		mocks.getActiveDataset.mockReturnValue({ ...baseDataset, id: 'sales' });
+		const coordinator = await importCoordinator();
+		coordinator.livePreviewRender();
+		coordinator.previewGlobalFilter('sales', { rules: [], combine: 'AND' });
+		flushFrame();
+
+		expect(timing.stopPerformanceRecording()).toMatchObject([
+			{ name: 'chive:filter', detail: { ok: true } },
+			{ name: 'chive:filter', detail: { ok: true } },
+		]);
+	});
+
+	it('skips filtering without a dataset and preserves synchronous render errors', async () => {
+		const coordinator = await importCoordinator();
+		coordinator.runFullRefreshNow();
+		mocks.renderFileList.mockImplementationOnce(() => { throw new Error('render failed'); });
+		expect(coordinator.runFullRefreshNow).toThrow('render failed');
+		expect(timing.stopPerformanceRecording()).toMatchObject([
+			{ name: 'chive:render', detail: { ok: true } },
+			{ name: 'chive:render', detail: { ok: false } },
+		]);
+	});
 });
 
 describe('renderCoordinator', () => {

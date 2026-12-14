@@ -1,11 +1,37 @@
 /**
  * Session-only chart render approvals and the shared budget notice UI.
  *
- * Approval is held in a WeakMap keyed by the concrete chart container. It is
- * never written to application state, snapshots, localStorage, or persistence.
+ * The page owns both the settings and individual container approvals.
+ * Neither travels with a dataset, a panel snapshot or a saved project.
  */
 
-const approvalsByContainer = new WeakMap();
+/** @type {Record<string, boolean>} */
+const limits = { scatter: true, scatter3d: true, network: true, tin: true };
+/** @type {Map<string, WeakSet<HTMLElement>>} */
+const approvalsByType = new Map();
+
+/** Return a copy for the settings dialog. */
+export function getRenderLimits() {
+	return { ...limits };
+}
+
+/**
+ * Apply one or more limits together so the caller can schedule one redraw.
+ * @param {Record<string, boolean>} changes
+ * @returns {boolean} Whether the rendering policy changed.
+ */
+export function setRenderLimits(changes) {
+	let changed = false;
+	for (const type of Object.keys(limits)) {
+		const enabled = changes[type];
+		if (typeof enabled !== 'boolean' || enabled === limits[type]) continue;
+		limits[type] = enabled;
+		// Any change to this limit clears prior full-render approvals for this chart type.
+		approvalsByType.delete(type);
+		changed = true;
+	}
+	return changed;
+}
 
 /**
  * @param {HTMLElement} container
@@ -13,7 +39,7 @@ const approvalsByContainer = new WeakMap();
  * @returns {boolean}
  */
 export function hasFullRenderApproval(container, chartType) {
-	return approvalsByContainer.get(container)?.has(chartType) === true;
+	return limits[chartType] === false || approvalsByType.get(chartType)?.has(container) === true;
 }
 
 /**
@@ -21,12 +47,12 @@ export function hasFullRenderApproval(container, chartType) {
  * @param {string} chartType
  */
 export function approveFullRender(container, chartType) {
-	let approvals = approvalsByContainer.get(container);
+	let approvals = approvalsByType.get(chartType);
 	if (!approvals) {
-		approvals = new Set();
-		approvalsByContainer.set(container, approvals);
+		approvals = new WeakSet();
+		approvalsByType.set(chartType, approvals);
 	}
-	approvals.add(chartType);
+	approvals.add(container);
 }
 
 /**

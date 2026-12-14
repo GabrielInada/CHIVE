@@ -1,13 +1,48 @@
 // @vitest-environment jsdom
 
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
 	appendRenderBudgetNotice,
 	approveFullRender,
+	getRenderLimits,
 	hasFullRenderApproval,
+	setRenderLimits,
 } from '../../../src/charts/shared/renderBudget.js';
 
+const defaults = { scatter: true, scatter3d: true, network: true, tin: true };
+
 describe('chart render budgets', () => {
+	afterEach(() => setRenderLimits(defaults));
+
+	it('starts each page with all limits on and keeps overrides out of storage', async () => {
+		const limits = getRenderLimits();
+		expect(limits).toEqual(defaults);
+		limits.network = false;
+		expect(getRenderLimits()).toEqual(defaults);
+		expect(setRenderLimits({ network: false, tin: false })).toBe(true);
+		expect(setRenderLimits({ network: false, scatter: 'false', bar: false })).toBe(false);
+		expect(getRenderLimits()).toEqual({ ...defaults, network: false, tin: false });
+		expect(localStorage.length).toBe(0);
+		expect(window.sessionStorage.length).toBe(0);
+		vi.resetModules();
+		const nextPage = await import('../../../src/charts/shared/renderBudget.js');
+		expect(nextPage.getRenderLimits()).toEqual(defaults);
+	});
+
+	it('restores the limit across containers without revoking other chart approvals', () => {
+		const first = document.createElement('div');
+		const second = document.createElement('div');
+		approveFullRender(first, 'scatter');
+		approveFullRender(first, 'network');
+		setRenderLimits({ scatter: false });
+		expect(hasFullRenderApproval(second, 'scatter')).toBe(true);
+		expect(hasFullRenderApproval(second, 'network')).toBe(false);
+		setRenderLimits({ scatter: true });
+		expect(hasFullRenderApproval(first, 'scatter')).toBe(false);
+		expect(hasFullRenderApproval(second, 'scatter')).toBe(false);
+		expect(hasFullRenderApproval(first, 'network')).toBe(true);
+	});
+
 	it('keeps approvals scoped to one container and chart type', () => {
 		const first = document.createElement('div');
 		const second = document.createElement('div');

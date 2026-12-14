@@ -12,6 +12,7 @@ import { CHART_DEFINITIONS } from '../../../src/config/charts/definitions.js';
 import { SCATTER_PLOT } from '../../../src/config/charts/definitions/scatter.js';
 import { hideChartTooltip } from '../../../src/charts/shared/tooltip/tooltip.js';
 import { renderScatterInto } from '../../../src/charts/scatter/presentation.js';
+import { setRenderLimits } from '../../../src/charts/shared/renderBudget.js';
 
 vi.mock('../../../src/services/i18nService.js', () => ({
 	t: (key, ...params) => (en[key] ?? key).replace(/\$(\d+)/g, (_, n) => String(params[n - 1])),
@@ -38,6 +39,17 @@ beforeEach(() => {
 });
 
 describe('scatter presentation past the point budget', () => {
+	it('skips sampling without a container approval when the scatter limit is off', () => {
+		const container = mount();
+		try {
+			setRenderLimits({ scatter: false });
+			expect(renderScatterInto(container, input)).toMatchObject({ sampled: false, renderedCount: total });
+			expect(container.querySelector('.chart-render-budget-notice')).toBeNull();
+		} finally {
+			setRenderLimits({ scatter: true });
+		}
+	});
+
 	it('draws stored size, color and regression settings', () => {
 		const container = mount();
 		const result = renderScatterInto(container, {

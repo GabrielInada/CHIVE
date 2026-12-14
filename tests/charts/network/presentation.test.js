@@ -11,6 +11,7 @@ import en from '../../../src/i18n/en.json';
 import { CHART_DEFINITIONS } from '../../../src/config/charts/definitions.js';
 import { NETWORK_GRAPH } from '../../../src/config/charts/definitions/network.js';
 import { renderNetworkInto } from '../../../src/charts/network/presentation.js';
+import { setRenderLimits } from '../../../src/charts/shared/renderBudget.js';
 
 vi.mock('../../../src/services/i18nService.js', () => ({
 	t: (key, ...params) => (en[key] ?? key).replace(/\$(\d+)/g, (_, n) => String(params[n - 1])),
@@ -36,10 +37,22 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+	setRenderLimits({ network: true });
 	for (const container of document.body.children) container.__chive_network_simulation__?.stop();
 });
 
 describe('network presentation', () => {
+	it('bypasses the prompt until the network limit is turned back on', () => {
+		const container = mount();
+		setRenderLimits({ network: false });
+		renderNetworkInto(container, input);
+		expect(container.querySelectorAll('.network-link')).toHaveLength(linksCount);
+		expect(container.querySelector('.chart-render-budget-notice')).toBeNull();
+		setRenderLimits({ network: true });
+		expect(renderNetworkInto(container, input).budgetExceeded).toBe(true);
+		expect(container.querySelector('.network-link')).toBeNull();
+	});
+
 	it('identifies a hovered node and the columns where its value occurs', () => {
 		const container = mount();
 		renderNetworkInto(container, {

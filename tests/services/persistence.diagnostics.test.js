@@ -2,9 +2,10 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-	configurePersistenceBackend, getPersistenceDiagnostics, hydrateState, persistState,
+	configurePersistenceBackend, getPersistenceDiagnostics, hydrateState, importProjectBytes, persistState,
 } from '../../src/services/persistence.js';
 import { clearErrorLog, getErrorLog } from '../../src/services/diagnostics.js';
+import { startPerformanceRecording, stopPerformanceRecording } from '../../src/services/performanceMarks.js';
 
 vi.mock('../../src/services/persistence/backends/legacyIndexedDbReader.js', () => ({
 	hasLegacyMigrationMarker: () => true,
@@ -23,12 +24,42 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+	stopPerformanceRecording();
 	configurePersistenceBackend(null);
 	localStorage.clear();
 	vi.restoreAllMocks();
 });
 
 describe('persistence diagnostics', () => {
+	it('times saves through backend acknowledgement and distinguishes failed writes', async () => {
+		startPerformanceRecording();
+		let acknowledge;
+		backend.persist.mockImplementationOnce(() => new Promise(resolve => { acknowledge = resolve; }));
+		const saving = persistState({});
+		expect(globalThis.performance.getEntriesByName('chive:persist')).toEqual([]);
+		acknowledge();
+		await saving;
+		backend.persist.mockRejectedValueOnce(new Error('quota exceeded'));
+		await persistState({});
+		expect(stopPerformanceRecording()).toMatchObject([
+			{ name: 'chive:persist', detail: { ok: true } },
+			{ name: 'chive:persist', detail: { ok: false } },
+		]);
+	});
+
+	it('times only ordinary saves that reach the backend, excluding project replacement', async () => {
+		const dataset = { id: 'a', name: 'a.csv', rows: [{ x: 1 }], columns: [{ name: 'x', type: 'number' }] };
+		backend.importBytes = async () => ({ data: { datasets: [dataset] } });
+		startPerformanceRecording();
+		await persistState({});
+		await expect(importProjectBytes(new Uint8Array([1]), { applyStateSnapshot: vi.fn() }))
+			.resolves.toMatchObject({ ok: true });
+		backend.available = () => false;
+		await persistState({});
+		expect(backend.persist).toHaveBeenCalledTimes(2);
+		expect(stopPerformanceRecording()).toMatchObject([{ name: 'chive:persist', detail: { ok: true } }]);
+	});
+
 	it('distinguishes an unattempted operation, an in-progress save and a successful save', async () => {
 		expect(getPersistenceDiagnostics()).toMatchObject({
 			available: true, backend: { mode: 'custom' },
