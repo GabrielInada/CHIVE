@@ -70,6 +70,29 @@ describe('trial schedule', () => {
 });
 
 describe('capacity from repeated observations', () => {
+	const inputs = [100, 300, 1000, 3000].map(rows => ({ rows, sha256: String(rows) }));
+
+	it('flags only the first smaller miss for each target while keeping the largest pass', async () => {
+		const cases = await runSeries(inputs, async ({ rows }, rate) => ({
+			loadMs: rate === 1 && (rows === 300 || rows === 1000) ? 1200 : 500,
+			blockedMs: rate === 4 && rows === 1000 ? 10 : 0,
+		}), [{}], screen);
+		expect(analyzeTrials(cases, screen).capacity).toEqual([
+			{ rate: 1, testedRows: 3000, loadRows: 3000, unblockedRows: 3000, firstTargetMissRows: 300 },
+			{ rate: 4, testedRows: 3000, loadRows: 3000, unblockedRows: 3000, firstUnblockedMissRows: 1000 },
+		]);
+	});
+
+	it('ignores prompts, missing observations and misses above the largest pass', async () => {
+		const cases = await runCharts(inputs, ['network'], async ({ rows }) => {
+			if (rows === 100) return { promptMs: 12 };
+			return { renderMs: rows === 3000 ? 1500 : 200, blockedMs: rows === 300 ? null : 0 };
+		}, screen);
+		expect(analyzeTrials(cases, screen).capacity[0]).toEqual({
+			chart: 'network', mode: 'automatic', rate: 1, testedRows: 3000, renderRows: 1000, unblockedRows: 3000,
+		});
+	});
+
 	it('rejects pooling different inputs or counting one measured attempt twice', async () => {
 		const cases = await runSeries(files, async () => ({ loadMs: 17 }), [{}], screen);
 		const changed = cases.map(item => ({ ...item }));

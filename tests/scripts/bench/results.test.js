@@ -77,10 +77,12 @@ describe('CSV capacity search', () => {
 		}));
 		expect(cases.map(c => [c.rate, c.rows])).toEqual([[1, 100], [1, 300], [4, 100], [4, 300], [4, 1000]]);
 		expect(cases[1]).toMatchObject({ sha256: '300', loadMs: 10001 });
-		expect(capacity(cases)).toEqual([
-			{ rate: 1, testedRows: 300, loadRows: 100, unblockedRows: 300 },
+		const summary = capacity(cases);
+		expect(summary).toEqual([
+			{ rate: 1, testedRows: 300, loadRows: 100, unblockedRows: 300, firstUnblockedMissRows: 100 },
 			{ rate: 4, testedRows: 1000, loadRows: 100, unblockedRows: null },
 		]);
+		expect(formatReport({ cases, capacity: summary })).toContain('| 1× | 300 | 100 | 300 (first miss at 100) |');
 	});
 
 	it('keeps errors and stops on slow saves without reporting a failed row count as a pass', async () => {

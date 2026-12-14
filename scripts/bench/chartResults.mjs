@@ -1,5 +1,5 @@
 import { getRenderLimits } from '../../src/charts/shared/renderBudget.js';
-import { blockingTimes, runSeries, validateSteps } from './results.mjs';
+import { blockingTimes, capacityCells, runSeries, validateSteps } from './results.mjs';
 export { capacity as chartCapacity } from './results.mjs';
 
 export function summarizeChart(observation) {
@@ -57,9 +57,10 @@ export function formatChartReport({ cases, capacity }) {
 	];
 	const label = item => `| ${item.chart} | ${item.mode} | ${item.rate}× |`;
 	for (const row of capacity) {
+		const { target, unblocked } = capacityCells(row);
 		const noPass = metric => cases.some(item => key(item) === key(row) && completed(item) && Number.isFinite(item[metric]))
 			? 'none' : 'n/a';
-		lines.push(`${label(row)} ${row.testedRows} | ${row.renderRows ?? noPass('renderMs')} | ${row.unblockedRows ?? noPass('blockedMs')} |`);
+		lines.push(`${label(row)} ${row.testedRows} | ${target ?? noPass('renderMs')} | ${unblocked ?? noPass('blockedMs')} |`);
 	}
 	lines.push('', '## Trials', '', 'Times are in milliseconds. Visible estimates the first frame showing the chart.',
 		'Blocked counts time beyond 50 ms within the trial. Long frame blocking includes whole overlapping frames.',

@@ -7,6 +7,26 @@ import { runInteractions, selectInteractions } from '../../../scripts/bench/inte
 import { runSeries } from '../../../scripts/bench/results.mjs';
 import { csv, manifest } from './baselineFixtures.js';
 
+it('flags smaller misses across separate confirmation runs and shows the work at the largest pass', async () => {
+	const runs = [];
+	for (const rows of [1000, 100, 300]) {
+		const run = await csv(rows, '10');
+		run.cases = await runCharts(run.inputs.files, ['bar'], async () => ({
+			renderMs: rows === 300 ? 1200 : 250, blockedMs: rows === 100 ? 5 : 0,
+			geometry: { categories: rows },
+			observation: { config: { enabled: true, topN: 0 }, limits: {} },
+		}), run.policy);
+		runs.push(run);
+	}
+	const result = buildBaseline(runs);
+	expect(result.confirmation.capacity[0]).toMatchObject({
+		renderRows: 1000, firstTargetMissRows: 300, unblockedRows: 1000, firstUnblockedMissRows: 100,
+	});
+	expect(formatBaseline(JSON.parse(JSON.stringify(result)))).toContain(
+		'| render | bar | automatic | 1× | 1000 | 1000 (first miss at 300) | 1000 categories | 1000 (first miss at 100) |',
+	);
+});
+
 it('recalculates independent capacities from attempts and merges disjoint sizes in stable order', async () => {
 	const small = await csv();
 	const large = await csv(300);

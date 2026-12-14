@@ -101,6 +101,15 @@ function summarize(batch, plan) {
 
 export const seriesKey = item => JSON.stringify(seriesFields(item));
 
+function capacityFor(sizes, key) {
+	const pass = sizes.findLast(size => size[key].passed);
+	const miss = sizes.find(size => size[key].passed === false);
+	return {
+		rows: pass?.rows ?? null,
+		firstMissRows: pass && miss && miss.rows < pass.rows ? miss.rows : null,
+	};
+}
+
 export function analyzeTrials(cases, plan = trialPlan()) {
 	const summaries = [];
 	const capacity = [];
@@ -109,11 +118,14 @@ export function analyzeTrials(cases, plan = trialPlan()) {
 		const sizes = Array.from(Map.groupBy(series, item => item.rows).values(), batch => summarize(batch, plan));
 		sizes.sort((a, b) => a.rows - b.rows);
 		summaries.push(...sizes);
-		const largest = key => sizes.findLast(size => size[key].passed)?.rows ?? null;
+		const target = capacityFor(sizes, 'target');
+		const unblocked = capacityFor(sizes, 'unblocked');
 		const field = operation ? 'targetRows' : chart ? 'renderRows' : 'loadRows';
 		capacity.push({
 			...seriesFields(series[0]),
-			testedRows: sizes.at(-1).rows, [field]: largest('target'), unblockedRows: largest('unblocked'),
+			testedRows: sizes.at(-1).rows, [field]: target.rows, unblockedRows: unblocked.rows,
+			...(target.firstMissRows !== null && { firstTargetMissRows: target.firstMissRows }),
+			...(unblocked.firstMissRows !== null && { firstUnblockedMissRows: unblocked.firstMissRows }),
 		});
 	}
 	return { summaries, capacity };

@@ -98,6 +98,16 @@ export function capacity(cases, plan) {
 	return analyzeTrials(cases, plan).capacity;
 }
 
+export function capacityCells(row) {
+	const format = (rows, miss) => miss === undefined ? rows : `${rows} (first miss at ${miss})`;
+	const targetRows = row.loadRows ?? row.renderRows ?? row.targetRows;
+	return {
+		targetRows,
+		target: format(targetRows, row.firstTargetMissRows),
+		unblocked: format(row.unblockedRows, row.firstUnblockedMissRows),
+	};
+}
+
 export function formatReport({ cases, capacity }) {
 	const lines = [
 		'# Core CSV load and auto-save',
@@ -109,10 +119,11 @@ export function formatReport({ cases, capacity }) {
 		'| CPU slowdown | Last rows tried | Load ≤ 1 s | No task > 50 ms |',
 		'|---|---:|---:|---:|',
 	];
-	for (const { rate, testedRows, loadRows, unblockedRows } of capacity) {
-		const noPass = metric => cases.some(item => item.rate === rate && !item.error && Number.isFinite(item[metric]))
+	for (const row of capacity) {
+		const { target, unblocked } = capacityCells(row);
+		const noPass = metric => cases.some(item => item.rate === row.rate && !item.error && Number.isFinite(item[metric]))
 			? 'none' : 'n/a';
-		lines.push(`| ${rate}× | ${testedRows} | ${loadRows ?? noPass('loadMs')} | ${unblockedRows ?? noPass('blockedMs')} |`);
+		lines.push(`| ${row.rate}× | ${row.testedRows} | ${target ?? noPass('loadMs')} | ${unblocked ?? noPass('blockedMs')} |`);
 	}
 	lines.push('', '## Timings in milliseconds', '',
 		'| CPU slowdown | Rows | Load | Feedback | Ingest | Auto-save | Blocked | Long frame blocking | Error |',

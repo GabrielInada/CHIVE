@@ -53,6 +53,7 @@ describe('interaction series', () => {
 		expect(capacity[0]).toMatchObject({ targetRows: 100, unblockedRows: 300 });
 		expect(capacity[1]).toMatchObject({ targetRows: null, unblockedRows: null });
 		const report = formatInteractionReport({ capacity, cases });
+		expect(report).toContain('| zoom | network | automatic | 4× | 3000 | 100 | 300 (first miss at 100) |');
 		expect(report).toContain('50 nodes, 3000 links (prompt)');
 		expect(report).toContain('No \\| motion');
 		expect(report).toContain('none');

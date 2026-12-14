@@ -12,6 +12,17 @@ function report(cases) {
 	return formatTrialReport({ cases, policy, ...analyzeTrials(cases, policy) });
 }
 
+it('marks a smaller miss in the affected capacity cell only', async () => {
+	const inputs = [100, 300, 1000].map(rows => ({ rows, sha256: String(rows) }));
+	const cases = await runSeries(inputs, async ({ rows }, rate) => ({
+		loadMs: rate === 4 && rows === 300 ? 1500 : 200,
+		blockedMs: rate === 1 && rows === 300 ? 10 : 0,
+	}), [{}], policy);
+	const table = report(cases);
+	expect(table).toContain('| load | CSV | n/a | 1× | 1000 | 1000 | 1000 (first miss at 300) |');
+	expect(table).toContain('| load | CSV | n/a | 4× | 1000 | 1000 (first miss at 300) | 1000 |');
+});
+
 it('reports measured quartiles, pass counts, independent capacities and the warm-up rule', async () => {
 	const cases = await runSeries(files, async (_file, rate, _variant, trial) => ({
 		loadMs: trial ? 100 * rate * trial : 9000,

@@ -153,6 +153,13 @@ unavailable. An approval prompt, an incomplete set, an error or a 10 s
 stop in a repeated run cannot establish capacity. That includes a stop
 during warm-up. Keep unsuccessful runs for review.
 
+Capacity is the largest tested size that passed each target. If a smaller
+size missed the same target, the table shows both sizes, for example
+`30000 (first miss at 10000)`. The JSON capacity entry records the smallest
+such miss in `firstTargetMissRows` for timing or `firstUnblockedMissRows`
+for long tasks. Each field appears only when a smaller size missed. Repeat
+the measurements around both sizes before choosing a limit.
+
 The Markdown tables show completed counts, pass counts and median (IQR)
 in milliseconds. The interquartile range is the 75th percentile minus
 the 25th. For percentile fraction `p`, linearly interpolate at zero-based

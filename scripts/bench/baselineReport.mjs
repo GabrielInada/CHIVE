@@ -1,3 +1,4 @@
+import { capacityCells } from './results.mjs';
 import { comparisonTable, describeWorkload, workloadLabel } from './trialReport.mjs';
 import { seriesKey } from './trials.mjs';
 
@@ -21,11 +22,10 @@ function phaseTable(heading, { policy, capacity, summaries, comparisons }) {
 		for (const row of capacity) {
 			const series = bySeries.get(seriesKey(row));
 			const missing = key => series.some(item => item[key].passed !== null) ? 'none' : 'n/a';
-			const rows = row.loadRows ?? row.renderRows ?? row.targetRows;
-			const atTarget = series.find(item => item.rows === rows);
+			const { targetRows, target, unblocked } = capacityCells(row);
+			const atTarget = series.find(item => item.rows === targetRows);
 			const work = atTarget ? describeWorkload(atTarget) : 'n/a';
-			const unblocked = row.unblockedRows ?? missing('unblocked');
-			lines.push(`${workloadLabel(row)} ${lastAttempt(series.at(-1))} | ${rows ?? missing('target')} | ${work} | ${unblocked} |`);
+			lines.push(`${workloadLabel(row)} ${lastAttempt(series.at(-1))} | ${target ?? missing('target')} | ${work} | ${unblocked ?? missing('unblocked')} |`);
 		}
 	}
 	if (comparisons.length) {

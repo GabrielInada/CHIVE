@@ -1,4 +1,5 @@
 import { describeGeometry } from './chartResults.mjs';
+import { capacityCells } from './results.mjs';
 import { seriesKey } from './trials.mjs';
 
 const TITLES = {
@@ -75,8 +76,8 @@ export function formatTrialReport({ policy, summaries, capacity, cases, differen
 	for (const row of capacity) {
 		const series = bySeries.get(seriesKey(row));
 		const missing = key => series.some(item => item[key].passed !== null) ? 'none' : 'n/a';
-		const rows = row.loadRows ?? row.renderRows ?? row.targetRows ?? missing('target');
-		lines.push(`${label(row)} ${row.testedRows} | ${rows} | ${row.unblockedRows ?? missing('unblocked')} |`);
+		const { target, unblocked } = capacityCells(row);
+		lines.push(`${label(row)} ${row.testedRows} | ${target ?? missing('target')} | ${unblocked ?? missing('unblocked')} |`);
 	}
 
 	lines.push('', '## Results by size', '',

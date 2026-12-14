@@ -1,5 +1,5 @@
 import { chartModes, describeGeometry } from './chartResults.mjs';
-import { blockingTimes, runSeries, STOP_MS, validateSteps } from './results.mjs';
+import { blockingTimes, capacityCells, runSeries, STOP_MS, validateSteps } from './results.mjs';
 import { DISCRETE_EVENTS, FRAME_MS } from './trials.mjs';
 export { capacity as interactionCapacity } from './results.mjs';
 
@@ -96,10 +96,11 @@ export function formatInteractionReport({ cases, capacity }) {
 	];
 	const label = item => `| ${item.operation} | ${item.chart} | ${item.mode} | ${item.rate}× |`;
 	for (const row of capacity) {
+		const { target, unblocked } = capacityCells(row);
 		const valid = cases.filter(item => key(item) === key(row) && completed(item));
 		const missing = valid.length ? 'none' : 'n/a';
 		const blocked = valid.some(item => Number.isFinite(item.blockedMs)) ? 'none' : 'n/a';
-		lines.push(`${label(row)} ${row.testedRows} | ${row.targetRows ?? missing} | ${row.unblockedRows ?? blocked} |`);
+		lines.push(`${label(row)} ${row.testedRows} | ${target ?? missing} | ${unblocked ?? blocked} |`);
 	}
 	lines.push('', '## Trials', '', 'Times are in milliseconds. An unobserved event can fall below the 16 ms reporting threshold.',
 		'Elapsed measures the wait for a visible response or the duration of the motion trial.',

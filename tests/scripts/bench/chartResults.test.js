@@ -42,7 +42,10 @@ describe('core chart experiments', () => {
 		const summary = chartCapacity(cases);
 		expect(summary).toHaveLength(6);
 		expect(summary).toContainEqual({ chart: 'scatter', mode: 'full', rate: 1, testedRows: 300, renderRows: 100, unblockedRows: null });
-		expect(summary).toContainEqual({ chart: 'scatter', mode: 'full', rate: 4, testedRows: 1000, renderRows: 100, unblockedRows: 1000 });
+		expect(summary).toContainEqual({
+			chart: 'scatter', mode: 'full', rate: 4, testedRows: 1000, renderRows: 100, unblockedRows: 1000, firstUnblockedMissRows: 100,
+		});
+		expect(formatChartReport({ cases, capacity: summary })).toContain('| scatter | full | 4× | 1000 | 100 | 1000 (first miss at 100) |');
 		expect(summary).toContainEqual({ chart: 'bar', mode: 'automatic', rate: 4, testedRows: 100, renderRows: null, unblockedRows: null });
 		expect(cases.find(item => item.renderMs === 10001).error).toMatch(/10 s/);
 		expect(cases.at(-1).error).toBe('Renderer unavailable');
