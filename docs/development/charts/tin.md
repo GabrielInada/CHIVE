@@ -901,10 +901,11 @@ values always paint). `livePreviewRender` re-renders only the chart visualizatio
 (`renderCharts`), not the controls and not the panel. The chart-height drag handle
 shares this same path, so it benefits from the same optimization.
 
-The intended outcome is that typical TIN renders complete quickly enough for the
-120ms live-preview throttle to stay responsive. If this document later records a
-specific timing claim, include the browser/version, hardware, dataset row count,
-render options, date, and measurement method.
+The throttle controls how often a redraw can start. A redraw can itself
+take longer than the wait. The [preview interval experiment](../preview-intervals.md)
+compares frame times, visible color changes and blocking on both CPU profiles.
+When reporting timings, include the browser version, hardware, dataset row
+count, render options, date and measurement method.
 
 ---
 

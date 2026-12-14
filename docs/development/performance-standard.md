@@ -3,7 +3,8 @@
 This draft describes the experiments for
 [issue #358](https://github.com/GabrielInada/CHIVE/issues/358).
 [ADR-003](../decisions/003-fixed-rendering-limits.md) establishes fixed,
-experimentally determined defaults. Calibration is pending.
+experimentally determined defaults. The [first screening run](rendering-limit-screening.md)
+checks whether the current charts meet the targets before sampling starts.
 
 ## Run the benchmarks
 
@@ -57,9 +58,11 @@ with a nonzero status if any case failed. Missing a performance target
 alone leaves the command successful.
 
 Open the timestamped `csv-*.md`, `charts-*.md` or `interactions-*.md` table
-in `bench-results/` for capacity and timing summaries. The JSON beside it
-includes verified inputs, version and machine details, page observations
-and failures. CSV and chart results also include heap and DOM counts.
+in `bench-results/` for capacity and timing summaries. A
+[preview interval comparison](#comparing-preview-intervals) writes
+`preview-*.md`. The JSON beside each table includes verified inputs,
+version and machine details, page observations and failures. CSV and
+chart results also include heap and DOM counts.
 The physical refresh rate is `null` when omitted. The idle frame rate
 estimated from headless Chrome is a separate observation. Both files stay local.
 
@@ -241,6 +244,11 @@ no automatic render time to compare against a full graph.
 
 ### Proposed calibration procedure
 
+Start with the [smallest core input](rendering-limit-screening.md).
+Check the visible result and long tasks separately. If the chart already
+blocks the main thread below its limit, profile the work that happens
+on every chart change before choosing a smaller sample.
+
 1. Use the full-detail results to locate the last passing size and first
    failure for each budget. Refine the interval between them.
    Add reproducible cases near each candidate in its own units. For network,
@@ -365,10 +373,39 @@ an old color. The [page sampler](../../scripts/bench/interactionPage.mjs)
 therefore counts how many of the 24 colors appear and records both frame
 intervals and gaps between observed SVG color changes, including the
 initial wait and the trailing update.
-The 16.7 ms target applies to both. The [current preview throttle](../../src/app/applicationInitializer.js)
-is 120 ms. Compare the two measurements before changing it. The same
-frame target applies to gestures and network motion. Check the idle
-frame rate when interpreting misses on displays running below 60 Hz.
+The 16.7 ms target applies to both. The same frame target applies to
+gestures and network motion. Check the idle frame rate when interpreting
+misses on displays running below 60 Hz.
+
+### Comparing preview intervals
+
+Use `--preview-ms` with `--interactions color` on the core dataset.
+The [first screening run](preview-intervals.md) compared waits of roughly
+one and three frames at 60 Hz with the [app default](../../src/app/applicationInitializer.js)
+of 120 ms. Supply the display refresh rate for your machine if known.
+
+```sh
+npm run bench -- --interactions color --charts bar --sizes 100 --preview-ms 16,50 --trials 5
+npm run bench -- --interactions color --charts tin --sizes 100 --preview-ms 16,50 --trials 5
+```
+
+The runner always includes the original callback as its control. In each
+candidate's fresh page, the [driver](../../scripts/bench/interactionTargets.mjs)
+registers the same [render function](../../src/app/renderCoordinator.js)
+through the [preview callback](../../src/features/datasetWorkspace/chartControls/livePreviewBridge.js)
+with a different [throttle](../../src/utils/throttle.js) wait. The resize
+and filter callbacks stay unchanged. The JSON records `previewMs` as
+`null` for the control or the candidate's wait in whole milliseconds
+from 0 to 9,999. Zero requests a render on every input. Omitting the
+option runs the ordinary interaction benchmark.
+
+Compare waits within the same chart, rendering mode, input and CPU
+profile. Each wait gets its own warm-up in repeated runs, pass counts
+and stopping point. Check elapsed time and blocking alongside colors
+shown. The driver sends one input per frame, so an expensive redraw
+can stretch 24 inputs over several seconds even if every color appears.
+The trial covers the color picker path only. A change to the shared
+callback would also affect chart height drags.
 
 ### Recording a case
 

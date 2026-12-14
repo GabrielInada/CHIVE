@@ -568,6 +568,10 @@ Package tests live under [tests/charts/scatter/](../../../tests/charts/scatter):
 
 ## 14. Quick reference
 
+The [rendering limit experiment](../rendering-limit-screening.md#scatter)
+compares automatic sampling with full detail and measures tooltip responses
+separately from opening the chart.
+
 **Element IDs** ([workspaceDomIds.js](../../../src/charts/workspaceDomIds.js)): container
 `chart-scatter-container`, block `chart-block-scatter`. Control IDs are `viz-…` or
 `viz-…-scatter-…` (e.g. `viz-select-x`, `viz-select-y`, `viz-select-scatter-xscale`,
