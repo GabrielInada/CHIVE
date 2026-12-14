@@ -95,6 +95,19 @@ vendored assets.
 
 CHIVE is an open-source research project from UFRA (Federal Rural University of the Amazon). The codebase is plain JavaScript with browser ES modules, D3, Vite for local development, Vitest for tests, and no frontend framework.
 
+## Citing CHIVE
+
+If you use CHIVE in your research, please cite the software using the details
+in [CITATION.cff](CITATION.cff).
+
+## Future Directions
+
+Contributors can [generate the synthetic benchmark datasets locally](scripts/bench/datagen/README.md).
+We could also archive the CSV files and their SHA-256 checksums on
+[Zenodo](https://zenodo.org/). Researchers could then cite the exact dataset
+version used in a benchmark by its digital object identifier (DOI) and verify
+their downloads against the checksums.
+
 ## License
 
 See [LICENSE](LICENSE).
