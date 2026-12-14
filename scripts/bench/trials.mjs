@@ -26,7 +26,7 @@ export function distribution(values) {
 
 const METRICS = [
 	'loadMs', 'feedbackMs', 'ingestMs', 'persistMs', 'renderMs', 'promptMs', 'responseMs', 'eventMs',
-	'elapsedMs', 'maxFrameMs', 'maxPreviewGapMs', 'overBudgetFrames', 'blockedMs', 'longFrameBlockingMs',
+	'elapsedMs', 'maxFrameMs', 'maxPreviewGapMs', 'colorsShown', 'overBudgetFrames', 'blockedMs', 'longFrameBlockingMs',
 	'jsHeapUsedBytes', 'nodes',
 ];
 
@@ -56,9 +56,16 @@ function validateAttempts(batch, plan) {
 	}
 }
 
+function seriesFields({ dataset, chart, operation, mode, rate, previewMs }) {
+	return {
+		...(dataset && { dataset }), ...(chart && { chart, mode }), ...(operation && { operation }), rate,
+		...(previewMs !== undefined && { previewMs }),
+	};
+}
+
 function summarize(batch, plan) {
 	validateAttempts(batch, plan);
-	const { dataset, rows, sha256, chart, operation, mode, rate } = batch[0];
+	const { rows, sha256, operation } = batch[0];
 	const { metric, limit } = targetFor(batch[0]);
 	const attempts = batch.filter(item => item.trial !== 0);
 	const successful = attempts.filter(item => !item.error);
@@ -77,7 +84,7 @@ function summarize(batch, plan) {
 		if (stat) stats[name] = stat;
 	}
 	return {
-		...(dataset && { dataset }), chart, operation, mode, rate, rows, sha256, metric, limit,
+		...seriesFields(batch[0]), rows, sha256, metric, limit,
 		attempted: attempts.length, completed: valid.length, complete,
 		geometry: successful.find(item => item.geometry)?.geometry,
 		filteredRows: valid[0]?.observation?.filteredRows,
@@ -88,20 +95,20 @@ function summarize(batch, plan) {
 	};
 }
 
-const seriesKey = item => `${item.dataset}/${item.operation}/${item.chart}/${item.mode}/${item.rate}`;
+export const seriesKey = item => JSON.stringify(seriesFields(item));
 
 export function analyzeTrials(cases, plan = trialPlan()) {
 	const summaries = [];
 	const capacity = [];
 	for (const series of Map.groupBy(cases, seriesKey).values()) {
-		const { dataset, chart, operation, mode, rate } = series[0];
+		const { chart, operation } = series[0];
 		const sizes = Array.from(Map.groupBy(series, item => item.rows).values(), batch => summarize(batch, plan));
 		sizes.sort((a, b) => a.rows - b.rows);
 		summaries.push(...sizes);
 		const largest = key => sizes.findLast(size => size[key].passed)?.rows ?? null;
 		const field = operation ? 'targetRows' : chart ? 'renderRows' : 'loadRows';
 		capacity.push({
-			...(dataset && { dataset }), ...(chart && { chart, mode }), ...(operation && { operation }), rate,
+			...seriesFields(series[0]),
 			testedRows: sizes.at(-1).rows, [field]: largest('target'), unblockedRows: largest('unblocked'),
 		});
 	}

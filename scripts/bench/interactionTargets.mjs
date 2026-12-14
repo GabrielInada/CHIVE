@@ -1,5 +1,5 @@
 /** Evaluated in the raw app. Resolve real controls before starting the clock. */
-export async function prepareTarget(operation, { visible, frame }) {
+export async function prepareTarget(operation, { visible, frame }, previewMs) {
 	const { document, chiveDebug, chartBenchmark, Event } = globalThis;
 	const { root, chart } = chartBenchmark ?? {};
 	const find = selector => document.querySelector(selector);
@@ -57,6 +57,13 @@ export async function prepareTarget(operation, { visible, frame }) {
 	}
 
 	async function colorControl() {
+		if (Number.isFinite(previewMs)) {
+			// The override lasts only for this browser context. Resize uses its own callback.
+			const { setLiveRenderCallback } = await import('../../src/features/datasetWorkspace/chartControls/livePreviewBridge.js');
+			const { livePreviewRender } = await import('../../src/app/renderCoordinator.js');
+			const { throttle } = await import('../../src/utils/throttle.js');
+			setLiveRenderCallback(throttle(livePreviewRender, previewMs));
+		}
 		const tin = chart === 'tin';
 		const input = find(tin ? '#viz-input-tin-edge-color' : '#viz-input-bar-color');
 		input.closest('.chart-control-section').querySelector('.chart-section-header[aria-expanded="false"]')?.click();

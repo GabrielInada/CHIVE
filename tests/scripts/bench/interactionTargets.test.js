@@ -1,7 +1,12 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { prepareTarget } from '../../../scripts/bench/interactionTargets.mjs';
+import { setLiveRenderCallback, triggerLiveRender } from '../../../src/features/datasetWorkspace/chartControls/livePreviewBridge.js';
 import { openGlobalFilterDialog } from '../../../src/features/datasetWorkspace/dialogs/globalFilterDialog.js';
+
+vi.mock('../../../src/app/renderCoordinator.js', () => ({
+	livePreviewRender: () => document.querySelector('rect').setAttribute('fill', document.querySelector('input').value),
+}));
 
 vi.mock('../../../src/services/i18nService.js', () => ({
 	getLocale: () => 'en',
@@ -15,6 +20,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+	setLiveRenderCallback(null);
+	vi.useRealTimers();
 	vi.unstubAllGlobals();
 	document.body.replaceChildren();
 	delete document.elementFromPoint;
@@ -64,13 +71,18 @@ it('requires a pinned tooltip for a click and rejects obscured points', async ()
 	expect(ready()).toBe(true);
 });
 
-it('sends preview values through the color control without committing them', async () => {
+function colorFixture() {
 	document.body.innerHTML = `<div class="chart-control-section">
 		<input id="viz-input-bar-color" type="color" value="#123456">
 	</div><svg><rect fill="#123456"></rect></svg>`;
 	vi.stubGlobal('chartBenchmark', { chart: 'bar', root: document.body });
 	const input = document.querySelector('input');
 	input.scrollIntoView = () => {};
+	return input;
+}
+
+it('sends preview values through the color control without committing them', async () => {
+	const input = colorFixture();
 	input.oninput = () => document.querySelector('rect').setAttribute('fill', input.value);
 	input.onchange = vi.fn();
 	await prepareTarget('color', tools);
@@ -82,4 +94,34 @@ it('sends preview values through the color control without committing them', asy
 	}
 	expect(colors.size).toBe(24);
 	expect(input.onchange).not.toHaveBeenCalled();
+});
+
+it('uses the existing callback for the control, then honors a candidate wait and the final color', async () => {
+	vi.useFakeTimers();
+	const input = colorFixture();
+	input.oninput = triggerLiveRender;
+	setLiveRenderCallback(() => document.querySelector('rect').setAttribute('fill', '#abcdef'));
+	await prepareTarget('color', tools, null);
+	globalThis.interactionTarget.preview(1);
+	expect(globalThis.interactionTarget.read()).toBe('#abcdef');
+	input.value = '#abcdef';
+	await prepareTarget('color', tools, 50);
+	const { read, preview } = globalThis.interactionTarget;
+	const first = preview(2);
+	preview(3);
+	const last = preview(4);
+	vi.advanceTimersByTime(49);
+	expect(read()).toBe(first);
+	vi.advanceTimersByTime(1);
+	expect(read()).toBe(last);
+});
+
+it('applies a zero wait immediately to consecutive inputs', async () => {
+	colorFixture().oninput = triggerLiveRender;
+	await prepareTarget('color', tools, 0);
+	const { read, preview } = globalThis.interactionTarget;
+	for (const step of [1, 2]) {
+		const next = preview(step);
+		expect(read()).toBe(next);
+	}
 });

@@ -1,5 +1,5 @@
 import { chartModes, describeGeometry } from './chartResults.mjs';
-import { blockingTimes, runSeries, validateSteps } from './results.mjs';
+import { blockingTimes, runSeries, STOP_MS, validateSteps } from './results.mjs';
 import { DISCRETE_EVENTS, FRAME_MS } from './trials.mjs';
 export { capacity as interactionCapacity } from './results.mjs';
 
@@ -28,10 +28,25 @@ export function selectInteractions(value, charts) {
 	return selected;
 }
 
-export async function runInteractions(files, selected, measure, plan) {
+export function selectPreviewIntervals({ 'preview-ms': value, interactions, datasets = 'core' }) {
+	if (value === undefined) return [];
+	if (interactions !== 'color' || datasets !== 'core') {
+		throw new Error('Use --preview-ms with --interactions color and the core dataset only');
+	}
+	const parts = value.split(',');
+	if (parts.some(part => !/^\d+$/.test(part) || Number(part) >= STOP_MS)) {
+		throw new Error(`Expected --preview-ms to list whole milliseconds from 0 to ${STOP_MS - 1}`);
+	}
+	return [...new Set(parts.map(Number))];
+}
+
+export async function runInteractions(files, selected, measure, plan, previewIntervals = []) {
 	const cases = [];
 	for (const { chart, operation } of selected) {
-		const variants = chartModes(chart).map(mode => ({ chart, operation, mode }));
+		// A null wait keeps the callback registered at startup as the control.
+		const variants = chartModes(chart).flatMap(mode => previewIntervals.length
+			? [null, ...previewIntervals].map(previewMs => ({ chart, operation, mode, previewMs }))
+			: [{ chart, operation, mode }]);
 		cases.push(...await runSeries(files, measure, variants, plan));
 	}
 	return cases;
@@ -61,6 +76,7 @@ export function summarizeInteraction(operation, observation) {
 	return {
 		...result, responseMs: null, eventMs: null, maxFrameMs: Math.max(...deltas),
 		overBudgetFrames: deltas.filter(ms => ms > FRAME_MS).length,
+		...(operation === 'color' && { colorsShown: updates.length }),
 		maxPreviewGapMs: operation === 'color' ? Math.max(...intervals([frames[0], ...updates])) : null,
 	};
 }

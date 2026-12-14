@@ -12,7 +12,7 @@ import { compareTrials, runComparisons, selectComparisons } from './comparisons.
 import { measureCsv, VIEWPORT } from './csv.mjs';
 import { datasetDirectory, loadComparisonInputs, loadCoreInputs } from './inputs.mjs';
 import { measureInteraction } from './interaction.mjs';
-import { formatInteractionReport, runInteractions, selectInteractions } from './interactionResults.mjs';
+import { formatInteractionReport, runInteractions, selectInteractions, selectPreviewIntervals } from './interactionResults.mjs';
 import { formatReport, runSeries } from './results.mjs';
 import { formatTrialReport } from './trialReport.mjs';
 import { analyzeTrials, trialPlan } from './trials.mjs';
@@ -34,12 +34,14 @@ function environment(refreshHz) {
 }
 
 function experiment(values) {
+	const previewIntervals = selectPreviewIntervals(values);
 	const charts = values.charts === undefined ? null : selectCharts(values.charts);
 	if (values.interactions !== undefined) {
 		const selected = selectInteractions(values.interactions, charts);
 		return {
-			name: 'interactions', targets: selected, measure: measureInteraction, format: formatInteractionReport,
-			run: (files, measure, policy) => runInteractions(files, selected, measure, policy),
+			name: previewIntervals.length ? 'preview' : 'interactions', targets: selected, measure: measureInteraction,
+			format: previewIntervals.length ? formatTrialReport : formatInteractionReport,
+			run: (files, measure, policy) => runInteractions(files, selected, measure, policy, previewIntervals),
 		};
 	}
 	if (charts) {
@@ -61,6 +63,7 @@ async function main() {
 		sizes: { type: 'string' },
 		charts: { type: 'string' },
 		interactions: { type: 'string' },
+		'preview-ms': { type: 'string' },
 		trials: { type: 'string' },
 		'refresh-hz': { type: 'string' },
 		help: { type: 'boolean' },
@@ -68,6 +71,7 @@ async function main() {
 	if (values.help) {
 		console.log('npm run bench -- [--data-dir bench-results/datasets] [--sizes 100,300] [--refresh-hz 60] [--trials 1|5|10]');
 		console.log('  [--charts all|bar,line] [--interactions all|hover,click,filter,pan,zoom,drag,color,simulation]');
+		console.log('  [--preview-ms 16,50] Compare preview waits with the app default using --interactions color on core data.');
 		console.log('  [--datasets core|all|categories|name,name] Use the core series by default or compare variations with matching controls.');
 		console.log('See scripts/bench/datagen/README.md for dataset names. Without --charts or --interactions the runner measures CSV loading.');
 		console.log('Use 1 trial for exploration (default), 5 for screening or 10 for confirmation. Repeated runs add one warm-up per case.');
@@ -89,7 +93,8 @@ async function main() {
 		const measure = async (file, rate, variant, trial) => {
 			const label = variant.chart ? `${variant.chart} ${variant.operation ?? 'render'} (${variant.mode})` : 'CSV';
 			const attempt = trial === 0 ? 'Warm-up' : `Trial ${trial}/${policy.trials}`;
-			console.log(`${attempt} for ${label} on ${file.file} at ${rate}× CPU slowdown`);
+			const wait = Number.isFinite(variant.previewMs) ? ` with ${variant.previewMs} ms preview` : '';
+			console.log(`${attempt} for ${label}${wait} on ${file.file} at ${rate}× CPU slowdown`);
 			problems.length = 0;
 			const folder = datasetDirectory(directory, variant.dataset);
 			const result = await plan.measure(browser, folder, file, rate, variant);

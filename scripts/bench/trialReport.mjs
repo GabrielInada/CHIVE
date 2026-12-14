@@ -1,9 +1,11 @@
 import { describeGeometry } from './chartResults.mjs';
+import { seriesKey } from './trials.mjs';
 
 const TITLES = {
 	loadMs: 'Load', ingestMs: 'Ingest', persistMs: 'Save', renderMs: 'Render', promptMs: 'Prompt',
 	responseMs: 'Response', eventMs: 'Event', maxFrameMs: 'Worst frame', maxPreviewGapMs: 'Preview gap',
 	blockedMs: 'Blocked', longFrameBlockingMs: 'Long frame blocking',
+	elapsedMs: 'Elapsed', colorsShown: 'Colors shown',
 };
 
 function workloadLabel(item) {
@@ -45,25 +47,33 @@ function scoreLine(score, trials) {
 
 export function formatTrialReport({ policy, summaries, capacity, cases, differences }) {
 	const { trials, required } = policy;
-	const phase = trials === 5 ? 'screening' : 'confirmation';
-	const heading = differences ? (trials === 1 ? 'Exploratory dataset comparisons' : `Dataset comparisons for ${phase}`)
+	const previews = cases.some(item => item.previewMs !== undefined);
+	const phase = trials === 1 ? 'exploration' : trials === 5 ? 'screening' : 'confirmation';
+	const heading = previews ? `Color preview ${phase}` : differences
+		? (trials === 1 ? 'Exploratory dataset comparisons' : `Dataset comparisons for ${phase}`)
 		: `Core benchmark ${phase}`;
-	const columns = differences ? '| Dataset | Operation | View | Mode | CPU slowdown |' : '| Operation | View | Mode | CPU slowdown |';
-	const divider = differences ? '|---|---|---|---|---:|' : '|---|---|---|---:|';
-	const label = item => differences ? `| ${item.dataset} ${workloadLabel(item)}` : workloadLabel(item);
+	const group = previews ? 'Preview' : differences ? 'Dataset' : null;
+	const columns = `${group ? `| ${group} ` : ''}| Operation | View | Mode | CPU slowdown |`;
+	const divider = group ? '|---|---|---|---|---:|' : '|---|---|---|---:|';
+	function label(item) {
+		if (!group) return workloadLabel(item);
+		const value = previews ? (item.previewMs === null ? 'App default' : `${item.previewMs} ms`) : item.dataset;
+		return `| ${value} ${workloadLabel(item)}`;
+	}
 	const lines = [
 		`# ${heading}`, '',
 		trials === 1 ? 'One exploratory trial per dataset, workload, size, mode and CPU profile.'
 			: `Each size needs ${required} of ${trials} passes per target after one excluded warm-up.`,
+		...(previews ? ['App default keeps the original preview callback. Each candidate changes only its throttle interval.'] : []),
 		...(differences ? ['', ...comparisonTable(differences), '', '## Capacity by dataset', ''] : []),
 		'Capacity is the largest passing size tested. Incomplete sets and prompts cannot qualify.',
 		'“none” means all evaluated sizes missed the target. “n/a” means no complete measurement was available.', '',
 		`${columns} Last rows tried | Within target | No task > 50 ms |`,
 		`${divider}---:|---:|---:|`,
 	];
+	const bySeries = Map.groupBy(summaries, seriesKey);
 	for (const row of capacity) {
-		const series = summaries.filter(item => item.operation === row.operation && item.chart === row.chart
-			&& item.mode === row.mode && item.rate === row.rate && item.dataset === row.dataset);
+		const series = bySeries.get(seriesKey(row));
 		const missing = key => series.some(item => item[key].passed !== null) ? 'none' : 'n/a';
 		const rows = row.loadRows ?? row.renderRows ?? row.targetRows ?? missing('target');
 		lines.push(`${label(row)} ${row.testedRows} | ${rows} | ${row.unblockedRows ?? missing('unblocked')} |`);
@@ -84,7 +94,9 @@ export function formatTrialReport({ policy, summaries, capacity, cases, differen
 	const metrics = Object.entries(TITLES).filter(([key]) =>
 		summaries.some(item => item.metrics[key] && !(key === 'renderMs' && item.operation)));
 	if (metrics.length) {
-		lines.push('', '## Timings', '',
+		const colors = metrics.some(([key]) => key === 'colorsShown');
+		lines.push('', colors ? '## Timings and colors shown' : '## Timings', '',
+			...(colors ? ['The color count records observed SVG updates over 24 inputs. Slower frames delay the next input.', ''] : []),
 			`${columns} Rows | ${metrics.map(([, title]) => title).join(' | ')} |`,
 			`${divider}---:|${'---:|'.repeat(metrics.length)}`);
 		for (const item of summaries) {

@@ -34,9 +34,9 @@ export async function drivePointer(cdp, page, operation, point, steps) {
 	if (!zoom) await send('mouseReleased', { ...button, ...position, buttons: 0 });
 }
 
-async function observeInteraction(cdp, page, operation) {
+async function observeInteraction(cdp, page, { operation, previewMs }) {
 	const read = expression => evaluate(cdp, page, expression);
-	const { point, clip } = await read(`(${prepareTarget})(${JSON.stringify(operation)}, (${createPageTools})())`);
+	const { point, clip } = await read(`(${prepareTarget})(${JSON.stringify(operation)}, (${createPageTools})(), ${JSON.stringify(previewMs)})`);
 	if (point && operation !== 'hover') {
 		await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...point }, page);
 		await read(`(async () => { const {frame} = (${createPageTools})(); await frame(); await frame(); })()`);
@@ -66,7 +66,7 @@ export function measureInteraction(browser, directory, file, rate, variant) {
 				if (error) return { ...result, error };
 				if (setup.observation.prompt || renderMs > STOP_MS) return result;
 			}
-			const observation = await observeInteraction(cdp, page, operation);
+			const observation = await observeInteraction(cdp, page, variant);
 			result.observation = { ...observation, idleFrameHz: upload.idleFrameHz };
 			if (observation.error) {
 				result.error = observation.error;
