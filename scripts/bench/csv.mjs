@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { APP_READY, evaluate, navigate, selectFile, waitFor } from '../lib/rawChrome.mjs';
 import { prepareCsv } from './csvPage.mjs';
+import { createPageTools } from './pageTools.mjs';
 import { summarizeCsv } from './results.mjs';
 
 export const VIEWPORT = { width: 1366, height: 768, deviceScaleFactor: 1, mobile: false };
@@ -18,13 +19,13 @@ export function validateCsv(input, evidence) {
 	}
 }
 
-async function readMemory(cdp, page) {
+export async function readMemory(cdp, page) {
 	const { metrics } = await cdp.send('Performance.getMetrics', {}, page);
 	const value = name => metrics.find(metric => metric.name === name)?.value ?? null;
 	return { jsHeapUsedBytes: value('JSHeapUsedSize'), nodes: value('Nodes') };
 }
 
-export async function measureCsv({ cdp, origin }, directory, file, rate) {
+export async function withDataset({ cdp, origin }, directory, file, rate, measure) {
 	// A new tab alone would share the previous case's persisted project.
 	const { browserContextId } = await cdp.send('Target.createBrowserContext', { disposeOnDetach: true });
 	try {
@@ -36,14 +37,20 @@ export async function measureCsv({ cdp, origin }, directory, file, rate) {
 		await cdp.send('Emulation.setCPUThrottlingRate', { rate }, page);
 		await navigate(cdp, page, `${origin}/`);
 		await waitFor(cdp, page, 'app ready', APP_READY);
-		await evaluate(cdp, page, `(${prepareCsv})()`);
+		await evaluate(cdp, page, `(${prepareCsv})((${createPageTools})())`);
 		await selectFile(cdp, page, path.join(directory, file.file));
 		await waitFor(cdp, page, 'table and auto-save', 'window.csvBenchmark.done()', { timeoutMs: 120_000 });
 		const observation = await evaluate(cdp, page, 'window.csvBenchmark.finish()');
 		validateCsv(file, observation.evidence);
-		const memory = await readMemory(cdp, page);
-		return { ...summarizeCsv(observation), ...memory, observation };
+		return await measure(cdp, page, observation);
 	} finally {
 		await cdp.send('Target.disposeBrowserContext', { browserContextId });
 	}
+}
+
+export function measureCsv(browser, directory, file, rate) {
+	return withDataset(browser, directory, file, rate, async (cdp, page, observation) => {
+		const memory = await readMemory(cdp, page);
+		return { ...summarizeCsv(observation), ...memory, observation };
+	});
 }

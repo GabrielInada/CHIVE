@@ -2,8 +2,8 @@
  * Runs in the inspected page via Runtime.evaluate. Keep browser clocks and
  * observers here so a DevTools round trip never determines a duration.
  */
-export async function prepareCsv() {
-	const { document, chiveDebug, performance, PerformanceObserver, MutationObserver, requestAnimationFrame } = globalThis;
+export async function prepareCsv({ frame, visible, startObservers }) {
+	const { document, chiveDebug, performance, MutationObserver } = globalThis;
 	const timing = await import('./src/services/performanceMarks.js');
 	const { t } = await import('./src/services/i18nService.js');
 	const { getRenderLimits } = await import('./src/charts/shared/renderBudget.js');
@@ -12,7 +12,6 @@ export async function prepareCsv() {
 		throw new Error('Expected an empty workspace with worker persistence');
 	}
 
-	const frame = () => new Promise(resolve => requestAnimationFrame(resolve));
 	await document.fonts.ready;
 	const intervals = [];
 	let previous = await frame();
@@ -28,32 +27,13 @@ export async function prepareCsv() {
 		longTasks: null, longFrames: null,
 	};
 
-	const observers = [];
-	function observe(type, key) {
-		if (!PerformanceObserver.supportedEntryTypes.includes(type)) return;
-		const entries = observation[key] = [];
-		const collect = records => {
-			for (const { startTime, duration, blockingDuration } of records) {
-				entries.push({ startTime, duration, blockingDuration });
-			}
-		};
-		const observer = new PerformanceObserver(list => collect(list.getEntries()));
-		observer.observe({ type });
-		observers.push(() => {
-			collect(observer.takeRecords());
-			observer.disconnect();
-		});
-	}
-
+	let stopObservers;
 	// The preview fades in from zero opacity. Wait for visible content and
 	// one paint opportunity before sampling the page clock.
 	async function recordVisible(element, key) {
 		while (element.isConnected) {
 			await frame();
-			if (!element.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
-			const rect = element.getBoundingClientRect();
-			if (!rect.width || !rect.height || rect.bottom <= 0 || rect.top >= globalThis.innerHeight
-				|| rect.right <= 0 || rect.left >= globalThis.innerWidth) continue;
+			if (!visible(element)) continue;
 			await frame();
 			if (element.isConnected) observation[key] = performance.now();
 			return;
@@ -82,8 +62,7 @@ export async function prepareCsv() {
 	document.getElementById('file-input').addEventListener('change', () => {
 		observation.start = performance.now();
 		timing.startPerformanceRecording();
-		observe('longtask', 'longTasks');
-		observe('long-animation-frame', 'longFrames');
+		stopObservers = startObservers(observation);
 		tableObserver.observe(container, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-busy'] });
 		bodyObserver.observe(document.body, { childList: true });
 	}, { capture: true, once: true });
@@ -96,7 +75,7 @@ export async function prepareCsv() {
 		async finish() {
 			await frame();
 			await frame();
-			for (const stop of observers) stop();
+			stopObservers();
 			bodyObserver.disconnect();
 			tableObserver.disconnect();
 			const measures = timing.stopPerformanceRecording();
