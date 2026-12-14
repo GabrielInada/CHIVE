@@ -101,13 +101,30 @@ describe('benchmark geometry', () => {
 		trial.observation.colorMode = 'optimized';
 		const root = container(`<svg>
 			<g class="tin-edges"><line/><line/><line/></g>
-			<g class="tin-points"><circle/><circle/><circle/></g>
+			<g class="tin-points"><circle cx="0" cy="0"/><circle cx="1" cy="0"/><circle cx="0" cy="1"/></g>
 			<g class="tin-triangles"><path d="M1ZM2Z"/><path d="M3ZM4Z"/></g>
 		</svg>`);
 		const mesh = readGeometry(root, 'tin', trial);
 		expect(mesh).toMatchObject({ triangles: 1, leaves: 4, requestedDepth: 1, effectiveDepth: 1, colorMode: 'optimized' });
 		expect(() => validateChart(trial, mesh)).not.toThrow();
 		expect(() => validateChart(trial, { ...mesh, leaves: 3 })).toThrow(/TIN/);
+	});
+
+	it('counts duplicate TIN markers separately from distinct mesh vertices on a flat surface', () => {
+		const trial = fixture('tin', 'automatic', 4);
+		trial.observation.colorMode = 'optimized';
+		trial.file.profile.columns.z = { min: 500, max: 500 };
+		const root = container(`<svg>
+			<g class="tin-edges"><line/><line/><line/></g>
+			<g class="tin-points">
+				<circle cx="1" cy="2"/><circle cx="3" cy="2"/><circle cx="1" cy="3"/><circle cx="1" cy="3"/>
+			</g>
+			<g class="tin-triangles"><path d="M1Z"/></g>
+		</svg>`);
+		const mesh = readGeometry(root, 'tin', trial);
+		expect(mesh).toMatchObject({ points: 4, vertices: 3, triangles: 1, leaves: 1, effectiveDepth: 0 });
+		expect(() => validateChart(trial, mesh)).not.toThrow();
+		expect(() => validateChart(trial, { ...mesh, points: 3 })).toThrow(/TIN/);
 	});
 
 	it('accepts reduced TIN detail only when the setting allows it', () => {

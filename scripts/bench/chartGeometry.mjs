@@ -55,15 +55,20 @@ export function readGeometry(root, chart, trial, t) {
 		case 'tin': {
 			// For a connected planar mesh the bounded faces equal edges - vertices + 1.
 			// Each color path contains one closed subpath per rendered leaf.
-			const points = root.querySelector('.tin-points').childElementCount;
-			const triangles = root.querySelector('.tin-edges').childElementCount - points + 1;
+			// Coincident rows each have a marker but share a vertex in the mesh.
+			const markers = root.querySelectorAll('.tin-points circle');
+			const points = markers.length;
+			const positions = new Set();
+			for (const marker of markers) positions.add(`${marker.getAttribute('cx')},${marker.getAttribute('cy')}`);
+			const vertices = positions.size;
+			const triangles = root.querySelector('.tin-edges').childElementCount - vertices + 1;
 			let leaves = 0;
 			for (const path of root.querySelectorAll('.tin-triangles path')) {
 				leaves += path.getAttribute('d').match(/M/g)?.length ?? 0;
 			}
 			const { config, colorMode } = trial.observation;
 			const effectiveDepth = Math.log2(leaves / triangles) / 2;
-			return { points, triangles, leaves, requestedDepth: config.subdivisionDepth, effectiveDepth, colorMode };
+			return { points, vertices, triangles, leaves, requestedDepth: config.subdivisionDepth, effectiveDepth, colorMode };
 		}
 		default: throw new Error(`No geometry check for ${chart}`);
 	}
