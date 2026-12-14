@@ -64,7 +64,7 @@ export async function prepareChart({ chart, mode, bindings }, { frame }) {
 	globalThis.chartBenchmark = { chart, root, card, timing, limits, colorMode };
 }
 
-export async function timeChart(tools, waitForChart, stopMs) {
+export async function timeChart(tools, waitForChart, stopMs, waitForSave = false) {
 	const { chart, root, card, timing, limits, colorMode } = globalThis.chartBenchmark;
 	delete globalThis.chartBenchmark.card;
 	const observation = { limits, colorMode, longTasks: null, longFrames: null };
@@ -78,6 +78,10 @@ export async function timeChart(tools, waitForChart, stopMs) {
 	await tools.frame();
 	await tools.frame();
 	stopObservers();
+	// Let chart activation finish saving before a separate interaction trial.
+	if (waitForSave && !result.prompt) {
+		while (!globalThis.performance.getEntriesByName('chive:persist', 'measure').length) await tools.frame();
+	}
 	const measures = timing.stopPerformanceRecording();
 	if (globalThis.chiveDebug.getErrorLog().length) throw new Error(`Application error while drawing ${chart}`);
 	const config = globalThis.chiveDebug.getActiveDataset().chartConfig[chart];

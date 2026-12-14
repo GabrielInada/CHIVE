@@ -17,12 +17,14 @@ export function createPageTools() {
 			if (!PerformanceObserver.supportedEntryTypes.includes(type)) return;
 			const entries = observation[key] = [];
 			const collect = records => {
-				for (const { startTime, duration, blockingDuration } of records) {
-					entries.push({ startTime, duration, blockingDuration });
+				for (const entry of records) {
+					const { name, startTime, duration, blockingDuration, processingStart, processingEnd, interactionId } = entry;
+					if (type === 'event') entries.push({ name, startTime, duration, processingStart, processingEnd, interactionId });
+					else entries.push({ startTime, duration, blockingDuration });
 				}
 			};
 			const observer = new PerformanceObserver(list => collect(list.getEntries()));
-			observer.observe({ type });
+			observer.observe(type === 'event' ? { type, durationThreshold: 16 } : { type });
 			observers.push(() => {
 				collect(observer.takeRecords());
 				observer.disconnect();
@@ -30,6 +32,7 @@ export function createPageTools() {
 		}
 		observe('longtask', 'longTasks');
 		observe('long-animation-frame', 'longFrames');
+		if (Object.hasOwn(observation, 'events')) observe('event', 'events');
 		return () => {
 			for (const stop of observers) stop();
 		};

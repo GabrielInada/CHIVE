@@ -8,14 +8,17 @@ import { readMemory, withDataset } from './csv.mjs';
 import { createPageTools } from './pageTools.mjs';
 import { STOP_MS } from './results.mjs';
 
-export function measureChart(browser, directory, file, rate, { chart, mode }) {
-	return withDataset(browser, directory, file, rate, async (cdp, page, upload) => {
-		const setup = { chart, mode, bindings: CORE_BINDINGS[chart] };
-		await evaluate(cdp, page, `(${prepareChart})(${JSON.stringify(setup)}, (${createPageTools})())`);
-		const observation = await evaluate(cdp, page, `(${timeChart})((${createPageTools})(), ${waitForChart}, ${STOP_MS})`);
-		observation.idleFrameHz = upload.idleFrameHz;
-		return collectChartResult(cdp, page, { chart, mode, file, observation });
-	});
+export function measureChart(browser, directory, file, rate, variant) {
+	return withDataset(browser, directory, file, rate, (cdp, page, upload) =>
+		renderChart(cdp, page, file, upload, variant));
+}
+
+export async function renderChart(cdp, page, file, upload, { chart, mode }, waitForSave = false) {
+	const setup = { chart, mode, bindings: CORE_BINDINGS[chart] };
+	await evaluate(cdp, page, `(${prepareChart})(${JSON.stringify(setup)}, (${createPageTools})())`);
+	const observation = await evaluate(cdp, page, `(${timeChart})((${createPageTools})(), ${waitForChart}, ${STOP_MS}, ${waitForSave})`);
+	observation.idleFrameHz = upload.idleFrameHz;
+	return collectChartResult(cdp, page, { chart, mode, file, observation });
 }
 
 /** Keep completed measurements even when a subsequent geometry check fails. */
