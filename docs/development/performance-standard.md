@@ -5,12 +5,13 @@ This draft describes the experiments for
 [ADR-003](../decisions/003-fixed-rendering-limits.md) establishes fixed,
 experimentally determined defaults. Calibration is pending.
 
-## Run the CSV benchmark
+## Run the benchmarks
 
 The [local runner](../../scripts/bench/run.mjs) measures core CSV upload,
-preview and auto-save. It runs one trial per size and CPU profile. Use the
-results to explore bottlenecks. Chart and interaction measurements, repeated
-trials and the reviewed baseline are still pending.
+preview and auto-save by default. Use `--charts` to measure chart rendering.
+It runs one trial per size, CPU profile and mode. Use these results to explore
+bottlenecks. Interaction measurements, repeated trials and the reviewed
+baseline are still pending.
 
 Use Node 22 or later and Chrome or Chromium. Set `CHROME_PATH` if the browser
 is outside its usual install location. Generate the [core inputs](../../scripts/bench/datagen/README.md)
@@ -28,17 +29,30 @@ select a subset and supply the display refresh rate in Hz if known.
 
 ```sh
 npm run bench -- --sizes 100,300 --refresh-hz 60
+npm run bench -- --charts all --sizes 100 --refresh-hz 60
+npm run bench -- --charts scatter,network,tin --sizes 1000,3000,10000
 ```
 
 Each trial opens the raw app in a new browser context with empty storage
 and a 1366 × 768 viewport. The runner selects the real file input, accepts
 the app's large-data warnings, checks the imported row count and preview,
 and waits for the SQLite worker to acknowledge the automatic save.
-It keeps the first trial with a load or save over 10 s and stops that profile.
-An error or timeout also stops that profile and sets a nonzero exit code.
+In CSV runs, it keeps the first trial with a load or save over 10 s and
+stops that profile.
 
-Open the timestamped Markdown table in `bench-results/` for capacity and
-per-trial timings. The JSON beside it includes the verified inputs, version
+For chart runs, `--charts all` covers every workspace chart. A comma-separated
+list selects a subset. The four charts with [rendering limits](#rendering-limits-to-calibrate)
+run in automatic and full detail at each size. Full detail can require
+substantial memory. Start with small inputs and work up in order. Omitting
+`--sizes` requests the entire core series.
+
+A chart taking more than 10 s fails and stops that chart, mode and CPU
+profile. The other series continue. An error or timeout stops the affected
+series. The command writes the report and exits with a nonzero status if
+any case failed.
+
+Open the timestamped `csv-*.md` or `charts-*.md` table in `bench-results/`
+for capacity and per-trial timings. The JSON beside it includes the verified inputs, version
 and machine details, page observations, heap and DOM counts, and failures.
 The physical refresh rate is `null` when omitted. The idle frame rate
 estimated from headless Chrome is a separate observation. Both files stay local.
@@ -158,6 +172,29 @@ Feedback uses the same test for the progress message. The save duration
 excludes the debounce delay. Count each long task or frame that overlaps
 the interval from file selection through both preview and save completion.
 This includes the task that dispatched `change`.
+
+For charts, the runner applies the [core bindings](../decisions/001-core-benchmark-dataset.md)
+through the dataset configuration facade while the chart is disabled. It
+waits for that save and opens the chart picker. Timing starts just before
+clicking the selected chart. The runner checks that the workspace SVG or
+loaded 3D canvas is visible in the viewport, then samples the next animation
+frame. As with the CSV preview, this estimates the first visible paint.
+It records 3D loading feedback and network approval prompts separately.
+Prompts contribute to neither rendering capacity nor the long-task target.
+
+For each task, count the portion beyond 50 ms that falls between selection
+and the visible result. This excludes work such as a resize redraw after
+the first paint. Report Chrome's blocking duration for each overlapping
+long animation frame separately. Allow two more frames for observers and
+layout. After timing, request garbage collection
+through DevTools so discarded picker and Settings dialogs do not inflate
+the chart's retained JS heap and DOM node counts. The network simulation
+may still be running. After sampling memory, check the bindings,
+active limits and [rendered geometry](../../scripts/bench/chartGeometry.mjs).
+The core CSV has no missing coordinates. Scatter counts come from the SVG
+or the localized 3D canvas label. For a connected TIN, count base triangles
+as edges minus vertices plus one, then count leaf subpaths across fill
+colors to verify the effective depth. A geometry mismatch fails the case.
 
 Use [User Timing](https://www.w3.org/TR/user-timing/) on the main thread
 for the four steps below. Clear marks and measures after reading them.
