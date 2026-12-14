@@ -8,14 +8,14 @@ const TITLES = {
 	elapsedMs: 'Elapsed', colorsShown: 'Colors shown',
 };
 
-function workloadLabel(item) {
+export function workloadLabel(item) {
 	const operation = item.operation ?? (item.chart ? 'render' : 'load');
 	return `| ${operation} | ${item.chart ?? 'CSV'} | ${item.mode ?? 'n/a'} | ${item.rate}× |`;
 }
 
-function comparisonTable(differences) {
+export function comparisonTable(differences, heading = '## Matched timings') {
 	const lines = [
-		'## Matched timings', '',
+		heading, '',
 		'Difference is the variation median minus the control median in milliseconds. A positive value means the variation took longer.',
 		'A missing or incomplete measurement leaves the difference unavailable.', '',
 		'| Variation | Control | Operation | View | Mode | CPU slowdown | Rows | Metric | Control (ms) | Variation (ms) | Difference (ms) |',
@@ -34,7 +34,7 @@ function spread(stat, trials) {
 	return `${stat.median.toFixed(1)} (${stat.iqr.toFixed(1)})`;
 }
 
-function workload(item) {
+export function describeWorkload(item) {
 	if (Number.isFinite(item.filteredRows)) return `${item.filteredRows} matches`;
 	if (item.geometry) return describeGeometry(item);
 	return 'n/a';
@@ -89,7 +89,7 @@ export function formatTrialReport({ policy, summaries, capacity, cases, differen
 	for (const item of summaries) {
 		const status = item.complete ? '' : item.prompts === trials ? ` (${item.prompts} prompts)` : ' incomplete';
 		const completed = `${item.completed}/${trials}${status}`;
-		lines.push(`${label(item)} ${item.rows} | ${workload(item)} | ${completed} | ${scoreLine(item.target, trials)} | ${scoreLine(item.unblocked, trials)} |`);
+		lines.push(`${label(item)} ${item.rows} | ${describeWorkload(item)} | ${completed} | ${scoreLine(item.target, trials)} | ${scoreLine(item.unblocked, trials)} |`);
 	}
 	const metrics = Object.entries(TITLES).filter(([key]) =>
 		summaries.some(item => item.metrics[key] && !(key === 'renderMs' && item.operation)));

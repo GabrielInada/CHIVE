@@ -13,7 +13,8 @@ preview and auto-save by default. Use `--charts` for chart rendering or
 `--interactions` for [interaction measurements](#interaction-trials).
 By default it runs one exploratory trial per size, operation, CPU profile
 and mode. Use `--trials 5` for screening and `--trials 10` to confirm a
-candidate boundary. The reviewed baseline is still pending.
+candidate boundary. The [baseline generator](#generate-a-baseline) combines
+repeated runs for review. The first reviewed `develop` baseline is still pending.
 
 Use Node 22 or later and Chrome or Chromium. Set `CHROME_PATH` if the browser
 is outside its usual install location. Generate the [core inputs](../../scripts/bench/datagen/README.md)
@@ -128,9 +129,9 @@ cutoff in a fresh run. Use the same input hashes, settings, commit and
 machine for both stages. The examples below show the command syntax.
 
 ```sh
-npm run bench -- --sizes 100 --trials 5
-npm run bench -- --charts scatter --sizes 3000,10000 --trials 5
-npm run bench -- --interactions filter --sizes 100 --trials 10
+npm run bench -- --sizes 100 --trials 5 --refresh-hz 60
+npm run bench -- --charts scatter --sizes 3000,10000 --trials 5 --refresh-hz 60
+npm run bench -- --interactions filter --sizes 100 --trials 10 --refresh-hz 60
 ```
 
 | Option | Warm-ups per case | Measured trials | Passes required per target |
@@ -160,6 +161,65 @@ excluded. The JSON records the `policy`, per-size `summaries` with sample
 counts and quartiles, and all raw `cases`. Trial zero is the excluded
 warm-up. [ADR-004](../decisions/004-repeated-benchmark-trials.md) explains
 the pass counts and their limits.
+
+### Generate a baseline
+
+Collect the reports with a clean working tree. Set `--refresh-hz` to the
+physical display rate on the test machine. The examples above assume 60 Hz.
+Keep the paths printed by each benchmark command. Pass the selected JSON
+files to the [generator](../../scripts/bench/generateBaseline.mjs) together.
+Replace each `DATE` with the timestamp from that report.
+
+```sh
+npm run bench:baseline -- bench-results/csv-DATE.json bench-results/charts-DATE.json
+npm run bench:baseline -- --check
+```
+
+By default the generator writes `performance-baseline.json` and
+`performance-baseline.md` under the ignored `bench-results/baseline/`.
+Each invocation replaces the pair using only the reports supplied.
+`--check` compares the table with the JSON without changing either file.
+It works without Chrome, the CSVs or the raw reports.
+
+The generator checks the commit, machine, browser, viewport, chart settings
+and generator versions across runs. It matches each trial to the hash in
+its embedded manifest. Use disjoint sizes when splitting a series across
+commands. Duplicate measurements within a phase, missing trials without
+a recorded stop and measurements after a stop invalidate the series.
+Exploratory trials and modified preview intervals belong in separate
+experiments.
+
+The generator recalculates capacity from the attempts. Five-trial screening
+and ten-trial confirmation have separate tables. Matched comparisons use
+their own controls and never contribute to core capacity. The JSON retains
+input profiles, dates, settings, per-size statistics and the attempt where
+a series stopped. Inspect the local report for the full error or page trace.
+
+For each completed trial, `stepsMs` totals repeated calls to each named
+step separately. It then summarizes those totals across trials. A missing
+step supplies no sample. The synchronous render step can include filtering.
+Keep both separate from the elapsed time to the visible result.
+
+### Review a baseline for publication
+
+A local draft can cover a single operation or size. For publication,
+verify that the recorded commit is the intended clean `develop` revision.
+Check the nine core sizes up to each stopping point, both CPU profiles,
+all chart modes and interactions, and the relevant matched variations.
+Review the confirmation runs around each proposed boundary. Investigate
+missing measurements and disagreements before drawing conclusions.
+
+Run the generator again with the same report paths and add
+`--output docs/development` before the first path. Review both files on
+a branch and check the table with the following command.
+
+```sh
+npm run bench:baseline -- --output docs/development --check
+```
+
+Explain the reason for the update in the pull request. Include the
+capacity changes from the Markdown diff and flag changes in measurement
+conditions. Keep raw reports and generated CSVs under `bench-results/`.
 
 ## What to measure
 

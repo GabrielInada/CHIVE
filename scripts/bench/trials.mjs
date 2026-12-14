@@ -24,11 +24,15 @@ export function distribution(values) {
 	return { count: sorted.length, median: quantile(0.5), q1, q3, iqr: q3 - q1 };
 }
 
-const METRICS = [
+export const METRICS = [
 	'loadMs', 'feedbackMs', 'ingestMs', 'persistMs', 'renderMs', 'promptMs', 'responseMs', 'eventMs',
 	'elapsedMs', 'maxFrameMs', 'maxPreviewGapMs', 'colorsShown', 'overBudgetFrames', 'blockedMs', 'longFrameBlockingMs',
 	'jsHeapUsedBytes', 'nodes',
 ];
+
+export function completedTrial(item, metric) {
+	return item.trial !== 0 && !item.error && !Number.isFinite(item.promptMs) && Number.isFinite(item[metric]);
+}
 
 function targetFor({ chart, operation }) {
 	if (!operation) return { metric: chart ? 'renderMs' : 'loadMs', limit: 1000 };
@@ -69,7 +73,7 @@ function summarize(batch, plan) {
 	const { metric, limit } = targetFor(batch[0]);
 	const attempts = batch.filter(item => item.trial !== 0);
 	const successful = attempts.filter(item => !item.error);
-	const valid = successful.filter(item => !Number.isFinite(item.promptMs) && Number.isFinite(item[metric]));
+	const valid = batch.filter(item => completedTrial(item, metric));
 	const stopped = batch.some(item => item.error || (plan.trials > 1 && item.stopReason));
 	const complete = !stopped && valid.length === plan.trials && batch.length === plan.trials + plan.warmups;
 	const score = (observed, count) => ({

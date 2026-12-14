@@ -1,6 +1,6 @@
 import { analyzeTrials, trialPlan } from './trials.mjs';
 
-const CPU_RATES = [1, 4];
+export const CPU_RATES = [1, 4];
 export const STOP_MS = 10_000;
 
 function requireStep(measures, name) {
