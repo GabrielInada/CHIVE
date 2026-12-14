@@ -204,6 +204,30 @@ describe('ingestFile', () => {
 		expect(worker.terminated).toBe(true);
 	});
 
+	it('resolves cancelled without posting when the signal fires while the worker starts', async () => {
+		worker.onPost(data => queueMicrotask(() => worker.emit({ id: data.id, type: 'done', result: { rows: [] } })));
+		const controller = new AbortController();
+
+		const promise = ingestFile({ kind: 'csv', text: 'x\n1' }, { signal: controller.signal });
+		controller.abort();
+
+		await expect(promise).resolves.toEqual({ ok: false, reason: 'cancelled' });
+		expect(worker.postMessages).toEqual([]);
+		expect(worker.terminated).toBe(true);
+	});
+
+	it('resolves a join cancelled without posting when the signal fires while the worker starts', async () => {
+		worker.onPost(data => queueMicrotask(() => worker.emit({ id: data.id, type: 'done', result: { rows: [] } })));
+		const controller = new AbortController();
+
+		const promise = joinDatasetsInWorker({}, { signal: controller.signal });
+		controller.abort();
+
+		await expect(promise).resolves.toEqual({ ok: false, reason: 'cancelled' });
+		expect(worker.postMessages).toEqual([]);
+		expect(worker.terminated).toBe(true);
+	});
+
 	it('returns cancelled immediately when the signal is already aborted', async () => {
 		const controller = new AbortController();
 		controller.abort();
