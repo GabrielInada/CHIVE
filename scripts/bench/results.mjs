@@ -1,3 +1,5 @@
+import { analyzeTrials, trialPlan } from './trials.mjs';
+
 const CPU_RATES = [1, 4];
 export const STOP_MS = 10_000;
 
@@ -49,39 +51,51 @@ export function summarizeCsv(observation) {
 	};
 }
 
-export async function runSeries(files, measure, variants = [{}]) {
+async function measureTrial(file, rate, variant, trial, measure) {
+	const result = { ...variant, rate, rows: file.rows, sha256: file.sha256, trial };
+	try {
+		Object.assign(result, await measure(file, rate, variant, trial));
+		if (result.renderMs > STOP_MS || result.promptMs > STOP_MS) result.error ??= 'Chart exceeded 10 s';
+		if (result.elapsedMs > STOP_MS) result.error ??= 'Interaction exceeded 10 s';
+		if (result.loadMs > STOP_MS) result.stopReason = 'CSV load exceeded 10 s';
+		else if (result.persistMs > STOP_MS) result.stopReason = 'Auto-save exceeded 10 s';
+	} catch (error) {
+		result.error = error.message;
+	}
+	return result;
+}
+
+export function runSeries(files, measure, variants = [{}], plan = trialPlan()) {
+	return runMatchedSeries(variants.map(variant => ({ variant, files })), measure, plan);
+}
+
+/** Interleave datasets and modes at each size. Each series has its own stopping point. */
+export async function runMatchedSeries(series, measure, plan = trialPlan()) {
+	const entries = series.flatMap(({ files, variant }) => files.map(file => ({ file, variant })));
+	const steps = Map.groupBy(entries, entry => entry.file.rows);
+	const sizes = [...steps.keys()].sort((a, b) => a - b);
 	const cases = [];
 	for (const rate of CPU_RATES) {
-		const active = new Set(variants);
-		for (const file of files) {
-			for (const variant of active) {
-				const result = { ...variant, rate, rows: file.rows, sha256: file.sha256 };
-				try {
-					Object.assign(result, await measure(file, rate, variant));
-					if (result.renderMs > STOP_MS || result.promptMs > STOP_MS) result.error ??= 'Chart exceeded 10 s';
-				} catch (error) {
-					result.error = error.message;
+		const stopped = new Set();
+		for (const rows of sizes) {
+			const active = entry => !stopped.has(entry.variant);
+			let order = steps.get(rows).filter(active);
+			for (let trial = 1 - plan.warmups; trial <= plan.trials && order.length; trial++) {
+				if (trial > 1) order.reverse();
+				for (const { file, variant } of order) {
+					const result = await measureTrial(file, rate, variant, trial, measure);
+					cases.push(result);
+					if (result.error || result.stopReason) stopped.add(variant);
 				}
-				cases.push(result);
-				if (result.error || result.loadMs > STOP_MS || result.persistMs > STOP_MS) active.delete(variant);
+				order = order.filter(active);
 			}
-			if (!active.size) break;
 		}
 	}
 	return cases;
 }
 
-export function capacity(cases) {
-	return CPU_RATES.map(rate => {
-		const series = cases.filter(item => item.rate === rate);
-		const completed = series.filter(item => !item.error);
-		return {
-			rate,
-			testedRows: series.at(-1)?.rows ?? null,
-			loadRows: completed.findLast(item => item.loadMs <= 1000)?.rows ?? null,
-			unblockedRows: completed.findLast(item => item.blockedMs === 0)?.rows ?? null,
-		};
-	});
+export function capacity(cases, plan) {
+	return analyzeTrials(cases, plan).capacity;
 }
 
 export function formatReport({ cases, capacity }) {

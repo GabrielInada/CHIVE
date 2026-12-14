@@ -1,5 +1,6 @@
 import { getRenderLimits } from '../../src/charts/shared/renderBudget.js';
 import { blockingTimes, runSeries, validateSteps } from './results.mjs';
+export { capacity as chartCapacity } from './results.mjs';
 
 export function summarizeChart(observation) {
 	const { start, visible, feedback, prompt, measures } = observation;
@@ -15,12 +16,15 @@ export function summarizeChart(observation) {
 	};
 }
 
-export async function runCharts(files, charts, measure) {
+export function chartModes(chart) {
+	return getRenderLimits()[chart] ? ['automatic', 'full'] : ['automatic'];
+}
+
+export async function runCharts(files, charts, measure, plan) {
 	const cases = [];
 	for (const chart of charts) {
-		const variants = [{ chart, mode: 'automatic' }];
-		if (getRenderLimits()[chart]) variants.push({ chart, mode: 'full' });
-		cases.push(...await runSeries(files, measure, variants));
+		const variants = chartModes(chart).map(mode => ({ chart, mode }));
+		cases.push(...await runSeries(files, measure, variants, plan));
 	}
 	return cases;
 }
@@ -28,19 +32,7 @@ export async function runCharts(files, charts, measure) {
 const key = ({ chart, mode, rate }) => `${chart}/${mode}/${rate}`;
 const completed = item => !item.error && Number.isFinite(item.renderMs);
 
-export function chartCapacity(cases) {
-	return Array.from(Map.groupBy(cases, key).values(), series => {
-		const { chart, mode, rate, rows } = series.at(-1);
-		const drawn = series.filter(completed);
-		return {
-			chart, mode, rate, testedRows: rows,
-			renderRows: drawn.findLast(item => item.renderMs <= 1000)?.rows ?? null,
-			unblockedRows: drawn.findLast(item => item.blockedMs === 0)?.rows ?? null,
-		};
-	});
-}
-
-function describeGeometry({ chart, geometry: g }) {
+export function describeGeometry({ chart, geometry: g }) {
 	if (!g) return 'n/a';
 	switch (chart) {
 		case 'network': return `${g.nodes} nodes, ${g.links} links${g.drawn ? '' : ' (prompt)'}`;
