@@ -90,6 +90,15 @@ under the same chart settings. For example, compare uniform and Zipf at the
 same category count. A comparison with the 40-category core also changes the
 number of labels.
 
+The [benchmark runner](../../../docs/development/performance-standard.md#matched-variations)
+selects the matching controls automatically. To try one pair in a separate
+directory, generate both inputs, then request the variation by name.
+
+```sh
+uv run --locked --project scripts/bench/datagen python -m scripts.bench.datagen --datasets categories-10-uniform categories-10-zipf --sizes 100 --output bench-results/preview
+npm run bench -- --data-dir bench-results/preview --datasets categories-10-zipf --charts bar
+```
+
 ## Verify a run
 
 CSVs use ASCII, LF line endings and six decimals. The manifest records versions,

@@ -47,7 +47,7 @@ file history, decide where a file belongs.
 | `src/i18n/` | Locale JSON files. Source of truth: [Translation guide](i18n.md). |
 | `src/icons/` | App icons and static SVG assets. |
 | `scripts/` | Node tooling for vendor verification and synchronization, the runtime manifest and the raw-static smoke test. `lib/rawChrome.mjs` provides the local server and headless Chrome session shared with the benchmark. Tests mirror these tools under `tests/scripts/`. |
-| `scripts/bench/` | The [local benchmarks](performance-standard.md#run-the-benchmarks) verify inputs, measure CSV loading, auto-save and chart rendering through DevTools, and write results under `bench-results/`. `datagen/` holds the separate [Python dataset generator](../../scripts/bench/datagen/README.md). |
+| `scripts/bench/` | The [local benchmarks](performance-standard.md#run-the-benchmarks) verify inputs, measure CSV loading, auto-save, chart rendering and [interactions](performance-standard.md#interaction-trials) through DevTools, and write results under `bench-results/`. `comparisons.mjs` selects [matched variations](performance-standard.md#matched-variations) from the [Python dataset generator](../../scripts/bench/datagen/README.md). |
 
 ## Naming Vocabulary
 

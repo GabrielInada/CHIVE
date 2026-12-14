@@ -8,10 +8,11 @@ experimentally determined defaults. Calibration is pending.
 ## Run the benchmarks
 
 The [local runner](../../scripts/bench/run.mjs) measures core CSV upload,
-preview and auto-save by default. Use `--charts` to measure chart rendering.
-It runs one trial per size, CPU profile and mode. Use these results to explore
-bottlenecks. Interaction measurements, repeated trials and the reviewed
-baseline are still pending.
+preview and auto-save by default. Use `--charts` for chart rendering or
+`--interactions` for [interaction measurements](#interaction-trials).
+By default it runs one exploratory trial per size, operation, CPU profile
+and mode. Use `--trials 5` for screening and `--trials 10` to confirm a
+candidate boundary. The reviewed baseline is still pending.
 
 Use Node 22 or later and Chrome or Chromium. Set `CHROME_PATH` if the browser
 is outside its usual install location. Generate the [core inputs](../../scripts/bench/datagen/README.md)
@@ -24,13 +25,16 @@ npm run bench
 
 The runner reads every size in `bench-results/datasets/manifest.json` in
 ascending order. It checks byte lengths and SHA-256 before opening Chrome.
-Use `--data-dir` for another core manifest directory. For a quick check,
+Use `--data-dir` for another dataset root. For a quick check,
 select a subset and supply the display refresh rate in Hz if known.
 
 ```sh
 npm run bench -- --sizes 100,300 --refresh-hz 60
 npm run bench -- --charts all --sizes 100 --refresh-hz 60
 npm run bench -- --charts scatter,network,tin --sizes 1000,3000,10000
+npm run bench -- --interactions all --sizes 100 --refresh-hz 60
+npm run bench -- --interactions hover,click,filter --sizes 100,1000
+npm run bench -- --interactions color --charts bar,tin --sizes 100,300
 ```
 
 Each trial opens the raw app in a new browser context with empty storage
@@ -44,18 +48,115 @@ For chart runs, `--charts all` covers every workspace chart. A comma-separated
 list selects a subset. The four charts with [rendering limits](#rendering-limits-to-calibrate)
 run in automatic and full detail at each size. Full detail can require
 substantial memory. Start with small inputs and work up in order. Omitting
-`--sizes` requests the entire core series.
+`--sizes` requests the entire series for the selected dataset.
 
-A chart taking more than 10 s fails and stops that chart, mode and CPU
-profile. The other series continue. An error or timeout stops the affected
-series. The command writes the report and exits with a nonzero status if
-any case failed.
+If a chart or interaction takes more than 10 s, the case fails. A failure
+or timeout stops only the affected series. The other operations, charts,
+modes and CPU profiles continue. The command writes the report and exits
+with a nonzero status if any case failed. Missing a performance target
+alone leaves the command successful.
 
-Open the timestamped `csv-*.md` or `charts-*.md` table in `bench-results/`
-for capacity and per-trial timings. The JSON beside it includes the verified inputs, version
-and machine details, page observations, heap and DOM counts, and failures.
+Open the timestamped `csv-*.md`, `charts-*.md` or `interactions-*.md` table
+in `bench-results/` for capacity and timing summaries. The JSON beside it
+includes verified inputs, version and machine details, page observations
+and failures. CSV and chart results also include heap and DOM counts.
 The physical refresh rate is `null` when omitted. The idle frame rate
 estimated from headless Chrome is a separate observation. Both files stay local.
+
+### Matched variations
+
+Use `--datasets` to measure how changing one property affects a workload.
+Generate both members of the comparison first. The generator's `all` option
+replaces the core and variation manifests with the default sizes.
+
+```sh
+uv run --locked --project scripts/bench/datagen python -m scripts.bench.datagen --datasets all
+npm run bench -- --datasets all
+npm run bench -- --datasets missing-10 --interactions filter
+npm run bench -- --datasets categories --charts bar
+npm run bench -- --datasets x-shuffled,lognormal --charts line
+npm run bench -- --datasets graph-500-power-law --interactions simulation --trials 5
+```
+
+The default `--datasets core` keeps the capacity search separate.
+`--datasets all` selects every comparison applicable to the requested
+workloads. Without `--charts` or `--interactions`, that covers CSV loading,
+preview and auto-save with missing cells, extra columns and longer text.
+Use `--datasets all --charts all` for all relevant chart renders or
+`--datasets all --interactions all` for interactions. The
+[workload map](../../scripts/bench/datagen/workloads.json) determines which
+charts each variation exercises. A chart interaction uses that chart's
+properties. The filter uses the table preview with missing cells.
+
+`--datasets categories` selects all six category variations. A comma-separated
+list of [variation names](../../scripts/bench/datagen/README.md#variations)
+selects individual comparisons. Each named variation needs a relevant workload.
+The [runner](../../scripts/bench/comparisons.mjs) adds controls automatically.
+
+| Variation | Matched control |
+|---|---|
+| Zipf category counts | Uniform counts with the same number of categories |
+| `graph-500-power-law` | `graph-500-uniform` |
+| `x-shuffled` or `x-sorted` | Compare shuffled rows with sorted rows, keeping line sorting enabled |
+| All others, including uniform categories and `graph-50-power-law` | Core at the same row count |
+
+By default the runner takes sizes from the variation manifest. The generator
+defaults to 1,000 rows for graphs and 10,000 for other variations. `--sizes`
+requires the specified counts on both sides of every selected comparison.
+The runner checks the workload, seed, generator versions, byte counts and
+hashes before starting Chrome. It reuses a control measurement only at the
+same size, operation, chart, mode and CPU profile. Repeated trials reverse
+the order of datasets and modes between measurements. Each series stops
+independently.
+
+Open `variations-*.md` for the timing differences and per-dataset results.
+The difference is the variation median minus the control median. Each
+comparison uses the operation's primary timing. Color trials also compare
+preview gaps. A missing or incomplete side leaves the difference unavailable.
+The JSON keeps the selected `inputs` by dataset, the requested `comparisons`,
+raw trials, separate capacities and the calculated `differences`.
+One exploratory measurement per side is useful for checking the setup.
+Use [repeated trials](#repeated-trials) before drawing conclusions.
+
+### Repeated trials
+
+Screen a range of sizes first. Then confirm both sides of the apparent
+cutoff in a fresh run. Use the same input hashes, settings, commit and
+machine for both stages. The examples below show the command syntax.
+
+```sh
+npm run bench -- --sizes 100 --trials 5
+npm run bench -- --charts scatter --sizes 3000,10000 --trials 5
+npm run bench -- --interactions filter --sizes 100 --trials 10
+```
+
+| Option | Warm-ups per case | Measured trials | Passes required per target |
+|---|---:|---:|---:|
+| `--trials 1` (default) | 0 | 1 | 1, exploratory only |
+| `--trials 5` | 1 | 5 | 4, screening |
+| `--trials 10` | 1 | 10 | 9, confirmation |
+
+Each warm-up and measurement gets a new browser context. For paired
+charts, the measured order alternates between automatic first and full
+detail first. One size of a paired chart at `--trials 5` runs 24 times
+across the two modes and two CPU profiles. Start with a small subset.
+
+The [scoring rules](../../scripts/bench/trials.mjs) count a trial only
+when it meets all conditions for that target. For example, a color trial
+needs both timely frames and timely preview updates. The long-task target
+is scored independently. A missing task observation leaves that target
+unavailable. An approval prompt, an incomplete set, an error or a 10 s
+stop in a repeated run cannot establish capacity. That includes a stop
+during warm-up. Keep unsuccessful runs for review.
+
+The Markdown tables show completed counts, pass counts and median (IQR)
+in milliseconds. The interquartile range is the 75th percentile minus
+the 25th. For percentile fraction `p`, linearly interpolate at zero-based
+position `p × (n - 1)` in the sorted measurements. Missing values are
+excluded. The JSON records the `policy`, per-size `summaries` with sample
+counts and quartiles, and all raw `cases`. Trial zero is the excluded
+warm-up. [ADR-004](../decisions/004-repeated-benchmark-trials.md) explains
+the pass counts and their limits.
 
 ## What to measure
 
@@ -154,8 +255,9 @@ no automatic render time to compare against a full graph.
    boundary. Include large inputs because preparation can still scan every
    row. Record the supporting measurements with any change to a limit.
 
-Decide the repeat count and pass rule for noisy trials before collecting
-the baseline. Keep failed attempts and timeouts in the results.
+Use the [repeated trial procedure](#repeated-trials) for screening and
+confirmation. Keep the two reports separate and investigate disagreements
+before adopting a limit.
 
 ## Measurement boundaries
 
@@ -216,6 +318,57 @@ Sum the time beyond 50 ms in each [long task](https://www.w3.org/TR/longtasks-1/
 Report [long animation frames](https://developer.chrome.com/docs/web-platform/long-animation-frames)
 separately to avoid counting the same stall twice. Once the chart settles,
 capture `JSHeapUsedSize` and `Nodes` with DevTools `Performance.getMetrics`.
+
+### Interaction trials
+
+Use `--interactions all` for the full set below or pass a comma-separated
+list of operations. Adding `--charts` restricts the run to the selected
+charts and excludes the table preview. Each operation starts in its own
+browser context. The [input driver](../../scripts/bench/interaction.mjs)
+waits for the upload, verifies chart geometry and lets chart activation
+finish saving before sending input. The simulation trial starts while
+the network is still moving. An approval prompt supplies no interaction
+measurement. Inspect `setup` in the JSON to separate chart preparation
+from the interaction.
+
+| Operation | View | Input and required result |
+|---|---|---|
+| `hover` | Scatter | Move onto an exposed point and show its tooltip |
+| `click` | Scatter | Click a hovered point and show a pinned tooltip |
+| `filter` | Table preview | Apply `x < 500` and `y > 500` together and show the independently counted matching rows in the filter strip |
+| `pan` | Pie, network | Drag the plot and verify the SVG viewport transform changes |
+| `zoom` | Pie, network, 3D scatter | Scroll the wheel over the plot and verify the SVG transform or 3D image changes |
+| `drag` | 3D scatter | Drag to rotate and verify the 3D image changes |
+| `color` | Bar, TIN | Preview 24 colors through the bar fill or TIN edge control and verify the final SVG color |
+| `simulation` | Network | Check that a node continues moving over 24 frame intervals |
+
+Chrome dispatches mouse input through DevTools. For hover, click and
+filter, measure from the page event timestamp to the frame after the
+expected result becomes visible. Match Event Timing by event name
+(`pointerover` or `click`) and start time. The 100 ms target applies to
+the visible response and to the matching entry when available. Chrome
+can omit events below the requested 16 ms threshold. The report distinguishes
+an unobserved event from an unsupported API. Neither is a zero-duration
+measurement. The filter trial waits for the save after timing the response.
+
+Gestures use 24 moves of 5 CSS pixels right and 2 down or 24 wheel events
+with `deltaY = -12`. The driver waits for each browser acknowledgement
+and aims for one input every 16 ms. The page samples frame timestamps
+independently. For 3D checks, compare two in-memory captures of the center
+of the canvas outside the timed window. This verifies a change across
+the gesture without recording each rendered frame.
+
+The color trial dispatches a bubbling `input` event on the real color
+control each frame. It excludes the native picker UI and the final
+`change` commit. A frame callback can run while the chart still shows
+an old color. The [page sampler](../../scripts/bench/interactionPage.mjs)
+therefore counts how many of the 24 colors appear and records both frame
+intervals and gaps between observed SVG color changes, including the
+initial wait and the trailing update.
+The 16.7 ms target applies to both. The [current preview throttle](../../src/app/applicationInitializer.js)
+is 120 ms. Compare the two measurements before changing it. The same
+frame target applies to gestures and network motion. Check the idle
+frame rate when interpreting misses on displays running below 60 Hz.
 
 ### Recording a case
 
