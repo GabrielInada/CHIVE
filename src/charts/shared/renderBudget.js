@@ -26,7 +26,7 @@ export function setRenderLimits(changes) {
 		const enabled = changes[type];
 		if (typeof enabled !== 'boolean' || enabled === limits[type]) continue;
 		limits[type] = enabled;
-		// Re-enabling a limit also cancels previous "Attempt full render" choices.
+		// Any change to this limit clears prior full-render approvals for this chart type.
 		approvalsByType.delete(type);
 		changed = true;
 	}

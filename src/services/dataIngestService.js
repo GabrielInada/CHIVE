@@ -182,6 +182,7 @@ async function runDataWorker(input, config = {}) {
 	return new Promise((resolve) => {
 		let settled = false;
 		let watchdog = null;
+		let finishIngest;
 
 		const onAbort = () => {
 			if (settled) return;
@@ -325,7 +326,7 @@ async function runDataWorker(input, config = {}) {
 		const options = typeof onRowCount === 'function'
 			? { ...input.options, awaitRowCount: true }
 			: input.options || {};
-		const finishIngest = input.kind === 'join' ? null : startPerformanceStep('ingest');
+		if (input.kind !== 'join') finishIngest = startPerformanceStep('ingest');
 		try {
 			worker.postMessage({ id, ...input, options });
 		} catch (err) {
