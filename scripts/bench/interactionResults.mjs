@@ -89,7 +89,7 @@ export function formatInteractionReport({ cases, capacity }) {
 		'# Core interactions', '',
 		'One exploratory trial per size, mode and CPU profile. Capacity is the largest passing row count tested.',
 		'Hover, click and filter require a visible response within 100 ms and Event Timing within 100 ms when available.',
-		'Motion requires every frame within 16.7 ms. Color previews must also update within 16.7 ms.',
+		'Motion fails on a dropped frame, a gap over 25 ms at 60 Hz. Color previews must also update at least every 25 ms.',
 		'“none” means all measurements missed the target. “n/a” means no measurement was available.', '',
 		'| Interaction | View | Mode | CPU slowdown | Last rows tried | Within target | No task > 50 ms |',
 		'|---|---|---|---:|---:|---:|---:|',
@@ -105,7 +105,7 @@ export function formatInteractionReport({ cases, capacity }) {
 	lines.push('', '## Trials', '', 'Times are in milliseconds. An unobserved event can fall below the 16 ms reporting threshold.',
 		'Elapsed measures the wait for a visible response or the duration of the motion trial.',
 		'Long frame blocking includes whole overlapping frames.', '',
-		'| Interaction | View | Mode | CPU slowdown | Rows | Geometry | Elapsed | Event | Worst frame | Frames over budget | Colors shown | Worst preview gap | Blocked | Long frame blocking | Error |',
+		'| Interaction | View | Mode | CPU slowdown | Rows | Geometry | Elapsed | Event | Worst frame | Frames over 16.7 ms | Colors shown | Worst preview gap | Blocked | Long frame blocking | Error |',
 		'|---|---|---|---:|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---|');
 	const ms = value => value?.toFixed(1) ?? 'n/a';
 	for (const item of cases) {

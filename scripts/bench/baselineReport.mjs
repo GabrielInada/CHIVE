@@ -53,7 +53,7 @@ export function formatBaseline({ schemaVersion, machine, screening, confirmation
 		'Capacity is the largest tested core row count that passed each target independently.',
 		'“none” means all evaluated sizes missed. “n/a” means unavailable or inapplicable.', '',
 		'Loading and rendering have a 1 s target. Hover, click and filter have a 100 ms target.',
-		'Motion and color updates have a 16.7 ms target. Work at target describes the result at the largest passing size.',
+		'Motion and color updates fail on a dropped frame, a gap over 25 ms at 60 Hz. Work at target describes the result at the largest passing size.',
 		...(screening ? ['', ...phaseTable('Screening', screening)] : []),
 		...(confirmation ? ['', ...phaseTable('Confirmation', confirmation)] : []),
 	].join('\n') + '\n';
