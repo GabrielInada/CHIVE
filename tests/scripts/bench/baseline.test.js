@@ -5,7 +5,7 @@ import { runCharts } from '../../../scripts/bench/chartResults.mjs';
 import { runComparisons, selectComparisons } from '../../../scripts/bench/comparisons.mjs';
 import { runInteractions, selectInteractions } from '../../../scripts/bench/interactionResults.mjs';
 import { runSeries } from '../../../scripts/bench/results.mjs';
-import { csv, manifest } from './baselineFixtures.js';
+import { chartRun, csv, manifest } from './baselineFixtures.js';
 
 it('flags smaller misses across separate confirmation runs and shows the work at the largest pass', async () => {
 	const runs = [];
@@ -245,4 +245,30 @@ it('renders a self-contained table from JSON with separate phases, dates, machin
 	expect(table).toContain('9 of 10');
 	expect(table).toContain('| load | CSV | n/a | 4× | 100 | none | n/a | 100 |');
 	expect(table.endsWith('\n')).toBe(true);
+});
+
+it('excludes one chart from a named report and records which run lost it', async () => {
+	const first = await chartRun(['bar', 'tin'], '2026-12-14T10:01:00.000Z');
+	const rerun = await chartRun(['tin'], '2026-12-15T04:00:00.000Z');
+	expect(() => buildBaseline([first, rerun])).toThrow(/duplicate/i);
+
+	const result = buildBaseline([first, rerun], { exclusions: [{ report: 0, chart: 'tin' }] });
+
+	expect(result.exclusions).toEqual([{ chart: 'tin', date: '2026-12-14T10:01:00.000Z' }]);
+	const dates = chart => new Set(result.screening.summaries.filter(item => item.chart === chart).map(item => item.date));
+	expect(dates('tin')).toEqual(new Set(['2026-12-15T04:00:00.000Z']));
+	expect(dates('bar')).toEqual(new Set(['2026-12-14T10:01:00.000Z']));
+	expect(formatBaseline(result)).toContain('Measurements of tin from the run started 2026-12-14T10:01:00.000Z are excluded.');
+	expect(buildBaseline([first])).not.toHaveProperty('exclusions');
+});
+
+it.each([
+	['an unknown chart', [{ report: 0, chart: 'tinn' }], /unknown chart/i],
+	['a chart the report did not measure', [{ report: 1, chart: 'bar' }], /no bar measurements/i],
+	['a report that was not supplied', [{ report: 2, chart: 'tin' }], /supplied report/i],
+	['the same exclusion twice', [{ report: 0, chart: 'tin' }, { report: 0, chart: 'tin' }], /repeated/i],
+])('rejects an exclusion of %s', async (_name, exclusions, pattern) => {
+	const first = await chartRun(['bar', 'tin'], '2026-12-14T10:01:00.000Z');
+	const rerun = await chartRun(['tin'], '2026-12-15T04:00:00.000Z');
+	expect(() => buildBaseline([first, rerun], { exclusions })).toThrow(pattern);
 });

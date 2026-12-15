@@ -188,6 +188,17 @@ Each invocation replaces the pair using only the reports supplied.
 `--check` compares the table with the JSON without changing either file.
 It works without Chrome, the CSVs or the raw reports.
 
+To replace one chart's measurements, for example after rerunning a chart
+whose series was disturbed, exclude it from the earlier report. The path
+after the chart name must match one of the listed reports. Exclusion drops
+every measurement of that chart from that report, so the rerun has to cover
+all of its modes, profiles and sizes. The JSON records each exclusion with
+the start date of its run, and the table lists it under the machine profile.
+
+```sh
+npm run bench:baseline -- --exclude tin:bench-results/charts-DATE.json bench-results/charts-DATE.json bench-results/charts-RERUN.json
+```
+
 The generator checks the commit, machine, browser, viewport, chart settings
 and generator versions across runs. It matches each trial to the hash in
 its embedded manifest. Use disjoint sizes when splitting a series across
