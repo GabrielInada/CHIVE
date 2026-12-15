@@ -248,6 +248,18 @@ Record feedback separately from completion. Show a light busy indicator
 from about 2 s and percentage progress past 10 s. A chart render that
 exceeds 10 s fails. Stop advancing that series at the first step over 10 s.
 
+A chart that draws in chunks across frames meets the 1 s target with its
+first result, and the 10 s rule applies to completion. The first result
+counts only when its scales are final. For a chart with one mark per row,
+that is the first chunk of a sample that keeps each axis's extrema. For a
+chart that aggregates rows into a few marks, every category is present
+and no later total moves a value axis or a percentage. The chart must
+signal when that result is ready, so the runner can record the time to
+that signal separately from completion. No chart draws in chunks yet;
+[issue #353](https://github.com/GabrielInada/CHIVE/issues/353) adds the
+signal and its measurement. For a chart that draws in one pass, the two
+times are the same, so earlier capacities stay comparable.
+
 The targets draw on [Nielsen's response times](https://www.nngroup.com/articles/response-times-3-important-limits/)
 and the [RAIL model](https://web.dev/articles/rail).
 [Liu and Heer](https://idl.cs.washington.edu/files/2014-Latency-InfoVis.pdf)
