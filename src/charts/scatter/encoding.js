@@ -7,7 +7,7 @@
  * and lookup maps.
  */
 
-import { scaleSqrt } from '../../../vendor/d3/d3.js';
+import { extent, scaleSqrt } from '../../../vendor/d3/d3.js';
 import { interpolateColor, buildRankMap } from '../../utils/colorUtils.js';
 import { toFiniteNumber } from '../../utils/formatters.js';
 import { categoryKey } from '../../domain/datasets/cellValues.js';
@@ -42,8 +42,8 @@ export function buildRadiusAccessor({
 	const aggregatedCounts = points
 		.filter(point => point.isAggregate)
 		.map(point => Number(point.count) || 0);
-	const minAggregatedCount = aggregatedCounts.length > 0 ? Math.min(...aggregatedCounts) : 1;
-	const maxAggregatedCount = aggregatedCounts.length > 0 ? Math.max(...aggregatedCounts) : 1;
+	// extent loops; spreading every row into Math.min overflows the stack above about 100,000 values.
+	const [minAggregatedCount, maxAggregatedCount] = aggregatedCounts.length > 0 ? extent(aggregatedCounts) : [1, 1];
 	const maxAggregateRadius = Math.max(radius + 6, radius * 2.1);
 
 	let sizeScale = null;
@@ -52,8 +52,7 @@ export function buildRadiusAccessor({
 			.map(point => toFiniteNumber(point.raw?.[sizeField]))
 			.filter(Number.isFinite);
 		if (sizeValues.length > 0) {
-			const minV = Math.min(...sizeValues);
-			const maxV = Math.max(...sizeValues);
+			const [minV, maxV] = extent(sizeValues);
 			// scaleSqrt so visual area scales with value (correct human perception).
 			const domain = minV === maxV ? [minV - 1, maxV + 1] : [minV, maxV];
 			sizeScale = scaleSqrt().domain(domain).range([sizeMin, sizeMax]);
@@ -119,8 +118,7 @@ export function buildColorAccessor({
 			.map(point => getNumericColorValue(point))
 			.filter(Number.isFinite);
 		if (numericValues.length > 0) {
-			const min = Math.min(...numericValues);
-			const max = Math.max(...numericValues);
+			const [min, max] = extent(numericValues);
 			const delta = max - min || 1;
 			if (gradientDistribution === 'rank') {
 				const rankMap = buildRankMap(points, point => getNumericColorValue(point));
