@@ -1,5 +1,8 @@
 /** Sampling rules shared by the CSV, chart and interaction experiments. */
+/** One frame at 60 Hz. Reports count frames longer than this. */
 export const FRAME_MS = 16.7;
+/** A gap over 1.5 frames at 60 Hz means a refresh was missed. Timing jitter around 16.7 ms stays below it. */
+export const DROPPED_FRAME_MS = 25;
 export const DISCRETE_EVENTS = { hover: 'pointerover', click: 'click', filter: 'click' };
 
 export function trialPlan(value = '1') {
@@ -37,7 +40,7 @@ export function completedTrial(item, metric) {
 function targetFor({ chart, operation }) {
 	if (!operation) return { metric: chart ? 'renderMs' : 'loadMs', limit: 1000 };
 	if (DISCRETE_EVENTS[operation]) return { metric: 'responseMs', limit: 100 };
-	return { metric: 'maxFrameMs', limit: FRAME_MS };
+	return { metric: 'maxFrameMs', limit: DROPPED_FRAME_MS };
 }
 
 // Apply related limits to the same trial. Separate medians can hide disjoint misses.

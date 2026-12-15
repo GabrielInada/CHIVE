@@ -83,7 +83,7 @@ export function formatTrialReport({ policy, summaries, capacity, cases, differen
 	lines.push('', '## Results by size', '',
 		trials === 1 ? 'Times are in milliseconds.'
 			: 'Times show median (IQR) in milliseconds across completed trials. The IQR is the upper quartile minus the lower quartile.',
-		'Compare load or render time with 1,000 ms, response and available event time with 100 ms, and worst frame and preview gap with 16.7 ms.',
+		'Compare load or render time with 1,000 ms, response and available event time with 100 ms, and worst frame and preview gap with 25 ms, a dropped frame at 60 Hz.',
 		'The JSON includes individual attempts, sample counts, quartiles and additional metrics.', '',
 		`${columns} Rows | Workload | Completed | Within target | No task > 50 ms |`,
 		`${divider}---:|---|---|---|---|`);

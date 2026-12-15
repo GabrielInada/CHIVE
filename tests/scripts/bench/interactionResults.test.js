@@ -44,7 +44,7 @@ describe('interaction series', () => {
 		const trial = { chart: 'network', operation: 'zoom', rate: 4, mode: 'automatic' };
 		const cases = [
 			{ ...trial, rows: 100, maxFrameMs: 16.7, blockedMs: 3 },
-			{ ...trial, rows: 300, maxFrameMs: 16.8, blockedMs: 0 },
+			{ ...trial, rows: 300, maxFrameMs: 25.1, blockedMs: 0 },
 			{ ...trial, rows: 3000, promptMs: 52, geometry: { nodes: 50, links: 3000, drawn: false } },
 			{ ...trial, rows: 3000, mode: 'full', error: 'No | motion', blockedMs: 0 },
 			{ ...trial, operation: 'click', chart: 'scatter', rows: 100, responseMs: 100.1, blockedMs: null },

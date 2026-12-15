@@ -132,7 +132,7 @@ describe('capacity from repeated observations', () => {
 
 	it('applies both color criteria to the same trial and keeps missing task evidence unavailable', async () => {
 		const cases = await runInteractions(files, selectInteractions('color', ['bar']), async ({ rows }, _rate, _variant, trial) => ({
-			maxFrameMs: trial === 2 ? 20 : 16, maxPreviewGapMs: trial === 3 && rows === 300 ? 31 : 16,
+			maxFrameMs: trial === 2 ? 30 : 16, maxPreviewGapMs: trial === 3 && rows === 300 ? 31 : 16,
 			blockedMs: trial === 1 ? null : 0,
 		}), screen);
 		const { summaries, capacity } = analyzeTrials(cases, screen);
@@ -142,7 +142,7 @@ describe('capacity from repeated observations', () => {
 
 	it('excludes prompts and does not borrow setup render timings for interactions', async () => {
 		const cases = await runInteractions(files, selectInteractions('simulation'), async (_file, _rate, { mode }) =>
-			mode === 'automatic' ? { promptMs: 25, blockedMs: 0 } : { renderMs: 15, maxFrameMs: 18, blockedMs: 0 }, screen);
+			mode === 'automatic' ? { promptMs: 25, blockedMs: 0 } : { renderMs: 15, maxFrameMs: 30, blockedMs: 0 }, screen);
 		const { summaries, capacity } = analyzeTrials(cases, screen);
 		expect(summaries.find(item => item.mode === 'automatic')).toMatchObject({ prompts: 5, completed: 0, target: { passed: null } });
 		expect(capacity.find(item => item.mode === 'automatic')).toMatchObject({ targetRows: null, unblockedRows: null });
@@ -156,5 +156,21 @@ describe('capacity from repeated observations', () => {
 		const { summaries, capacity } = analyzeTrials(cases, screen);
 		expect(summaries[0].target).toEqual({ observed: 4, passes: 4, passed: null });
 		expect(capacity[0]).toMatchObject({ targetRows: null, unblockedRows: 300 });
+	});
+
+	it('fails motion only for a dropped frame, so display jitter above 16.7 ms still passes', async () => {
+		const cases = await runInteractions(files, selectInteractions('pan', ['pie']), async ({ rows }) => ({
+			maxFrameMs: rows === 100 ? 25 : 25.1, blockedMs: 0,
+		}), screen);
+		const { capacity } = analyzeTrials(cases, screen);
+		expect(capacity.find(item => item.rate === 1)).toMatchObject({ targetRows: 100 });
+	});
+
+	it('applies the dropped-frame limit to color preview gaps too', async () => {
+		const cases = await runInteractions(files, selectInteractions('color', ['bar']), async ({ rows }) => ({
+			maxFrameMs: 16.9, maxPreviewGapMs: rows === 100 ? 25 : 33.4, blockedMs: 0,
+		}), screen);
+		const { capacity } = analyzeTrials(cases, screen);
+		expect(capacity.find(item => item.rate === 1)).toMatchObject({ targetRows: 100 });
 	});
 });

@@ -239,10 +239,16 @@ the result. A sample can contain fewer points than the configured limit.
 
 | Operation | Target |
 |---|---|
-| Pan, zoom, drag, live color preview | Each frame within 16.7 ms at 60 Hz |
+| Pan, zoom, drag, live color preview | No dropped frame at 60 Hz: no gap over 25 ms |
 | Hover tooltip, click, filter apply | Visible response within 100 ms |
 | Chart change, CSV load | Result visible within 1 s without a busy indicator |
 | Main-thread work | No task longer than 50 ms |
+
+Frame timestamps vary by a few tenths of a millisecond around 16.7 ms,
+so a literal 16.7 ms limit fails smooth motion on a 60 Hz display. A
+trial misses the motion target only when a gap exceeds 25 ms, about 1.5
+frames, which means a display refresh was missed. Reports still count
+frames longer than 16.7 ms.
 
 Record feedback separately from completion. Show a light busy indicator
 from about 2 s and percentage progress past 10 s. A chart render that
@@ -456,7 +462,7 @@ an old color. The [page sampler](../../scripts/bench/interactionPage.mjs)
 therefore counts how many of the 24 colors appear and records both frame
 intervals and gaps between observed SVG color changes, including the
 initial wait and the trailing update.
-The 16.7 ms target applies to both. The same frame target applies to
+The 25 ms dropped-frame limit applies to both. The same limit applies to
 gestures and network motion. Check the idle frame rate when interpreting
 misses on displays running below 60 Hz.
 
