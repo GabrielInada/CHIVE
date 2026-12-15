@@ -180,3 +180,37 @@ describe('buildColorAccessor', () => {
 		expect(new Set(points.map(result.getPointColor))).toEqual(new Set(['#1a472a']));
 	});
 });
+// A scatter scale reads every valid row, not only the drawn sample. Spreading
+// that many values into Math.min or Math.max overflows the call stack.
+describe('encoding at 300,000 points', () => {
+	const count = 300_000;
+	const points = Array.from({ length: count }, (_, i) => point({ size: i, value: i }, i));
+
+	it('sizes every point between sizeMin and sizeMax', () => {
+		const getPointRadius = buildRadiusAccessor({
+			points, sizeMode: 'numeric', sizeField: 'size', sizeMin: 2, sizeMax: 12, radius: 4,
+			shouldAggregateCategoricalPairs: false,
+		});
+		expect(getPointRadius(points[0])).toBeCloseTo(2);
+		expect(getPointRadius(points[count - 1])).toBeCloseTo(12);
+	});
+
+	it('sizes aggregate bubbles from the smallest to the largest count', () => {
+		const aggregates = Array.from({ length: count }, (_, i) => ({ isAggregate: true, count: i + 1, index: i }));
+		const getPointRadius = buildRadiusAccessor({
+			points: aggregates, sizeMode: 'uniform', sizeField: null, sizeMin: 2, sizeMax: 12, radius: 4,
+			shouldAggregateCategoricalPairs: true,
+		});
+		expect(getPointRadius(aggregates[0])).toBeCloseTo(4);
+		expect(getPointRadius(aggregates[count - 1])).toBeCloseTo(10);
+	});
+
+	it('colors every point along the value gradient', () => {
+		const { getPointColor } = buildColorAccessor({
+			points, colorMode: 'numeric', colorField: 'value', color: '#1a472a',
+			gradientMinColor: '#000000', gradientMaxColor: '#ffffff', colorScheme: 'Bold', gradientDistribution: 'value',
+		});
+		expect(getPointColor(points[0])).toBe('#000000');
+		expect(getPointColor(points[count - 1])).toBe('#FFFFFF');
+	});
+});
