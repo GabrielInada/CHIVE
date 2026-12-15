@@ -35,7 +35,7 @@ function phaseTable(heading, { policy, capacity, summaries, comparisons }) {
 	return lines;
 }
 
-export function formatBaseline({ schemaVersion, machine, screening, confirmation }) {
+export function formatBaseline({ schemaVersion, machine, exclusions = [], screening, confirmation }) {
 	if (schemaVersion !== 1 || (!screening && !confirmation)) throw new Error('Unsupported baseline format');
 	const { commit, cpu, logicalCores, ramBytes, os, chrome, displayRefreshHz, viewport } = machine;
 	const dates = new Set();
@@ -48,7 +48,8 @@ export function formatBaseline({ schemaVersion, machine, screening, confirmation
 		'# CHIVE performance baseline', '',
 		`Measured commit \`${commit}\` on ${[...dates].sort().join(', ')} (UTC).`,
 		`${cpu}, ${logicalCores} logical cores, ${(ramBytes / 2 ** 30).toFixed(1)} GiB RAM, ${os}.`,
-		`${chrome}, ${viewport.width} × ${viewport.height} viewport, ${displayRefreshHz} Hz display.`, '',
+		`${chrome}, ${viewport.width} × ${viewport.height} viewport, ${displayRefreshHz} Hz display.`,
+		...exclusions.map(({ chart, date }) => `Measurements of ${chart} from the run started ${date} are excluded.`), '',
 		'The [baseline JSON](performance-baseline.json) records the synthetic inputs, settings and measurements.',
 		'Capacity is the largest tested core row count that passed each target independently.',
 		'“none” means all evaluated sizes missed. “n/a” means unavailable or inapplicable.', '',

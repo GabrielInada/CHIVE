@@ -190,8 +190,34 @@ function orderedSettings(settings) {
 	}));
 }
 
-export function buildBaseline(reports) {
-	if (!reports.length) throw new Error('Provide at least one benchmark report');
+// A rerun of one chart would duplicate its sizes in the earlier report. Dropping that
+// chart from the earlier report is recorded by the run's start date, never its path.
+function applyExclusions(reports, exclusions) {
+	const named = new Set();
+	const recorded = exclusions.map(({ report, chart }) => {
+		const run = reports[report];
+		if (!run) throw new Error('An exclusion must name a supplied report');
+		if (!charts.includes(chart)) throw new Error(`Unknown chart "${chart}" in an exclusion`);
+		if (named.has(`${report}/${chart}`)) throw new Error(`Repeated exclusion of ${chart}`);
+		named.add(`${report}/${chart}`);
+		if (!run.cases?.some(item => item.chart === chart)) throw new Error(`No ${chart} measurements in the excluded report`);
+		return { chart, date: run.machine?.date ?? '' };
+	});
+	const kept = reports.map((run, index) => {
+		const dropped = exclusions.filter(item => item.report === index).map(item => item.chart);
+		return dropped.length ? { ...run, cases: run.cases.filter(item => !dropped.includes(item.chart)) } : run;
+	});
+	recorded.sort((a, b) => a.date.localeCompare(b.date) || a.chart.localeCompare(b.chart));
+	return { kept, recorded };
+}
+
+/**
+ * @param {object[]} supplied Benchmark reports from one commit and machine.
+ * @param {{ exclusions?: { report: number, chart: string }[] }} [options] Charts to drop from the report at each index.
+ */
+export function buildBaseline(supplied, { exclusions = [] } = {}) {
+	if (!supplied.length) throw new Error('Provide at least one benchmark report');
+	const { kept: reports, recorded } = applyExclusions(supplied, exclusions);
 	const machine = machineProfile(reports[0].machine);
 	const settings = {};
 	const inputs = collectInputs(reports);
@@ -202,6 +228,7 @@ export function buildBaseline(reports) {
 		validateRun(report, settings);
 	}
 	const result = { schemaVersion: 1, machine, inputs, settings: orderedSettings(settings) };
+	if (recorded.length) result.exclusions = recorded;
 	for (const [name, trials] of [['screening', 5], ['confirmation', 10]]) {
 		const runs = reports.filter(report => report.policy.trials === trials);
 		if (runs.length) result[name] = phaseResults(runs);

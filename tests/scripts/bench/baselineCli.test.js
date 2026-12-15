@@ -5,7 +5,7 @@ import path from 'node:path';
 import { execPath } from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { beforeEach, expect, it } from 'vitest';
-import { csv } from './baselineFixtures.js';
+import { chartRun, csv } from './baselineFixtures.js';
 
 const script = fileURLToPath(new URL('../../../scripts/bench/generateBaseline.mjs', import.meta.url));
 let directory;
@@ -50,4 +50,22 @@ it('validates all selected reports before replacing an existing baseline', async
 	expect(rejected.status).toBe(1);
 	expect(rejected.stderr).toMatch(/clean/i);
 	expect(await readFile(file, 'utf8')).toBe(previous);
+});
+
+it('excludes a chart from one named report and rejects a malformed or unknown exclusion', async () => {
+	await writeFile(path.join(directory, 'first.json'), JSON.stringify(await chartRun(['bar', 'tin'], '2026-12-14T10:01:00.000Z')));
+	await writeFile(path.join(directory, 'rerun.json'), JSON.stringify(await chartRun(['tin'], '2026-12-15T04:00:00.000Z')));
+
+	const result = run('--exclude', 'tin:first.json', 'first.json', 'rerun.json');
+
+	expect(result.status, result.stderr).toBe(0);
+	const json = await readFile(path.join(directory, 'bench-results/baseline/performance-baseline.json'), 'utf8');
+	expect(JSON.parse(json).exclusions).toEqual([{ chart: 'tin', date: '2026-12-14T10:01:00.000Z' }]);
+	expect(json).not.toContain('first.json');
+	expect(run('--check').status).toBe(0);
+	const absolute = run('--exclude', `tin:${path.join(directory, 'first.json')}`, 'first.json', 'rerun.json');
+	expect(absolute.status, absolute.stderr).toBe(0);
+	expect(run('--exclude', 'tin', 'first.json', 'rerun.json').stderr).toMatch(/chart:report/);
+	expect(run('--exclude', 'tin:other.json', 'first.json', 'rerun.json').stderr).toMatch(/not among the reports/i);
+	expect(run('--check', '--exclude', 'tin:first.json').status).toBe(1);
 });

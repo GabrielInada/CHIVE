@@ -1,3 +1,4 @@
+import { runCharts } from '../../../scripts/bench/chartResults.mjs';
 import { runSeries } from '../../../scripts/bench/results.mjs';
 import { trialPlan } from '../../../scripts/bench/trials.mjs';
 
@@ -29,4 +30,15 @@ export async function csv(rows = 100, trials = '5') {
 		},
 		inputs, policy, cases,
 	};
+}
+
+/** A 100-row chart report started at `date`, with the same settings in every case. */
+export async function chartRun(charts, date) {
+	const run = await csv();
+	run.machine.date = date;
+	run.cases = await runCharts(run.inputs.files, charts, async (_file, _rate, { chart, mode }) => ({
+		renderMs: 90, blockedMs: 0,
+		observation: { config: { enabled: true }, limits: { [chart]: mode !== 'full' } },
+	}), run.policy);
+	return run;
 }
