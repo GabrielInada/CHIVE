@@ -3,6 +3,7 @@ import {
   applyFilterRuleToRows,
   createDefaultFilterRule,
   getCategoricalFilterOptions,
+  getNumericFilterDomain,
   normalizeFilterRule,
   toCategoryToken,
 } from '../../../src/domain/filters/filterRule.js';
@@ -299,5 +300,60 @@ describe('filterRule', () => {
       }, ['score']);
       expect(result).toEqual([{ score: 10 }, { score: 20 }, { score: 30 }]);
     });
+  });
+});
+
+// The original domain scan, kept as the reference: precision comes from each
+// value's shortest decimal string, so any faster scan must match it exactly.
+function referenceDomain(rows, column) {
+  let min = Infinity;
+  let max = -Infinity;
+  let precision = 0;
+  for (const row of rows) {
+    const value = row?.[column];
+    if (!Number.isFinite(value)) continue;
+    min = Math.min(min, value);
+    max = Math.max(max, value);
+    if (!Number.isInteger(value)) {
+      const [mantissa, exponent = 0] = String(value).split('e');
+      const decimals = mantissa.split('.')[1]?.length || 0;
+      precision = Math.max(precision, decimals - Number(exponent));
+    }
+  }
+  return min <= max ? { min, max, step: 10 ** -precision || Number.MIN_VALUE } : null;
+}
+
+describe('getNumericFilterDomain', () => {
+  const domainOf = values => getNumericFilterDomain(values.map(x => ({ x })), 'x');
+
+  it.each([
+    ['integers', [3, -2, 10], { min: -2, max: 10, step: 1 }],
+    ['the most decimals seen anywhere', [1.5, 2.25, 3.125, 4], { min: 1.5, max: 4, step: 0.001 }],
+    ['small exponent notation', [1e-7, 2.5e-7], { min: 1e-7, max: 2.5e-7, step: 1e-8 }],
+    ['large exponent notation', [1e21, 2.5e21], { min: 1e21, max: 2.5e21, step: 1 }],
+    ['an inexact float sum', [0.1 + 0.2, 1], { min: 0.30000000000000004, max: 1, step: 1e-17 }],
+    ['negative decimals', [-0.75, -1.5], { min: -1.5, max: -0.75, step: 0.01 }],
+    ['only finite numbers', [NaN, null, '7', Infinity, 2.5], { min: 2.5, max: 2.5, step: 0.1 }],
+  ])('derives bounds and step from %s', (_name, values, expected) => {
+    expect(domainOf(values)).toEqual(expected);
+  });
+
+  it('returns null when no row holds a finite number', () => {
+    expect(domainOf([null, NaN, ''])).toBeNull();
+  });
+
+  it('matches the string-based reference on fixed-decimal, mixed and awkward values', () => {
+    let seed = 358;
+    const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const values = [
+      ...Array.from({ length: 2000 }, () => Number((random() * 1000 - 500).toFixed(3))),
+      ...Array.from({ length: 2000 }, () => random() * 1e6),
+      ...Array.from({ length: 500 }, () => Number((random() * 10).toFixed(Math.floor(random() * 9)))),
+      1.005, 0.1, 0.7, 123456789.123, 9007199254740993, 5e-324, 1.7976931348623157e308, -0, 2 ** 53 + 0.5,
+    ];
+    for (let start = 0; start < values.length; start += 450) {
+      const rows = values.slice(start, start + 900).map(x => ({ x }));
+      expect(getNumericFilterDomain(rows, 'x')).toEqual(referenceDomain(rows, 'x'));
+    }
   });
 });
