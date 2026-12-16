@@ -60,7 +60,14 @@ export async function labelPullRequest({ env = process.env, fetch = globalThis.f
 		},
 		body: JSON.stringify({ labels }),
 	});
-	if (!response.ok) throw new Error(`Labeling failed: ${response.status} ${await response.text()}`);
+	if (!response.ok) {
+		// A fork's pull_request token is read-only; the title check above still applies.
+		if (env.PR_FROM_FORK === 'true') {
+			log(`::warning title=Pull request labels::Fork pull requests cannot be labeled automatically. Add ${labels.join(', ')} by hand.`);
+			return 0;
+		}
+		throw new Error(`Labeling failed: ${response.status} ${await response.text()}`);
+	}
 	log(`Labels: ${labels.join(', ')}`);
 	return 0;
 }
