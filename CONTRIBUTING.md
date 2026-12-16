@@ -80,7 +80,7 @@ Before opening a PR, check that:
 ## Commit & PR conventions
 
 - Commit messages are in English.
-- PR titles into `develop` start with a type: `feat:`, `fix:`, `perf:`, `docs:`, `refactor:`, `test:`, `chore:`, `ci:` or `build:`, with an optional scope such as `chore(deps):`. Add `!` before the colon for a breaking change, such as `feat!:`. A check labels the PR from the prefix and fails without one. The labels group the [release notes](.github/release.yml).
+- PR titles into `develop` start with a type: `feat:`, `fix:`, `perf:`, `docs:`, `refactor:`, `test:`, `chore:`, `ci:` or `build:`, with an optional scope such as `chore(deps):`. Add `!` before the colon for a breaking change, such as `feat!:`. A check labels the PR from the prefix and fails without one. PRs from forks are checked but labeled by a maintainer, because their workflow token is read-only. The labels group the [release notes](.github/release.yml).
 - PRs target `develop`, never `main` directly. The only thing that lands on `main` is a merge from `develop` after it has been tested.
 - Keep PRs scoped; if you discover unrelated cleanup, open a separate branch.
 

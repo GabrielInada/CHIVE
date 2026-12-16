@@ -1,10 +1,11 @@
 name: Pull request labels
 
-# pull_request_target runs this file from the base branch with a token that can
-# label pull requests from forks. It never checks out or runs the pull request's
-# code; the title and labels arrive through the environment.
+# GitHub blocks pull_request_target in public repositories by default, so this
+# runs on pull_request. Pull requests from this repository get a token that can
+# label them; a fork's token is read-only, so its title is still checked but the
+# label is added by hand. The title and labels arrive through the environment.
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, edited, reopened, synchronize]
     branches: [develop, main]
 
@@ -39,3 +40,4 @@ jobs:
           PR_TITLE: ${{ github.event.pull_request.title }}
           PR_BASE: ${{ github.event.pull_request.base.ref }}
           PR_LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+          PR_FROM_FORK: ${{ github.event.pull_request.head.repo.full_name != github.repository }}

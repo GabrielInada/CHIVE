@@ -78,6 +78,13 @@ describe('labelPullRequest', () => {
 		expect(log).toHaveBeenCalledWith(expect.stringMatching(/^::error title=Pull request title::/));
 	});
 
+	it('only warns when a fork pull request cannot be labeled with its read-only token', async () => {
+		const fetch = vi.fn(async () => ({ ok: false, status: 403, text: async () => 'Resource not accessible by integration' }));
+		const log = vi.fn();
+		await expect(labelPullRequest({ env: { ...env, PR_FROM_FORK: 'true' }, fetch, log })).resolves.toBe(0);
+		expect(log).toHaveBeenCalledWith('::warning title=Pull request labels::Fork pull requests cannot be labeled automatically. Add performance by hand.');
+	});
+
 	it('fails when GitHub rejects the update', async () => {
 		const fetch = vi.fn(async () => ({ ok: false, status: 403, text: async () => 'Resource not accessible' }));
 		await expect(labelPullRequest({ env, fetch, log: () => {} })).rejects.toThrow('403 Resource not accessible');
