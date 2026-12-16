@@ -510,8 +510,13 @@ Prompts contribute to neither rendering capacity nor the long-task target.
 For each task, count the portion beyond 50 ms that falls between selection
 and the visible result. This excludes work such as a resize redraw after
 the first paint. Report Chrome's blocking duration for each overlapping
-long animation frame separately. Allow two more frames for observers and
-layout. After timing, request garbage collection
+long animation frame separately. Allow two more frames for layout. Chrome
+delivers a painted frame's long animation frame and event entries only once
+the frame is presented, about 200 ms later in headless Chrome, so wait up to
+1 s until every long task that began before the wait overlaps a reported
+frame. Chrome occasionally reports none. If a long task in the case still
+overlaps no frame, record long-frame blocking as unmeasured, not as zero.
+After timing, request garbage collection
 through DevTools so discarded picker and Settings dialogs do not inflate
 the chart's retained JS heap and DOM node counts. The network simulation
 may still be running. After sampling memory, check the bindings,

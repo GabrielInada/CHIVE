@@ -75,7 +75,7 @@ export async function prepareCsv({ frame, visible, startObservers }) {
 		async finish() {
 			await frame();
 			await frame();
-			stopObservers();
+			await stopObservers();
 			bodyObserver.disconnect();
 			tableObserver.disconnect();
 			const measures = timing.stopPerformanceRecording();

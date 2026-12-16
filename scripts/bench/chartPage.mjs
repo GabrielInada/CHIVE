@@ -77,7 +77,7 @@ export async function timeChart(tools, waitForChart, stopMs, waitForSave = false
 	const result = await waitForChart(root, chart, tools, start, stopMs);
 	await tools.frame();
 	await tools.frame();
-	stopObservers();
+	await stopObservers();
 	// Let chart activation finish saving before a separate interaction trial.
 	if (waitForSave && !result.prompt) {
 		while (!globalThis.performance.getEntriesByName('chive:persist', 'measure').length) await tools.frame();
