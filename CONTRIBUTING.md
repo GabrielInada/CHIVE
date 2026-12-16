@@ -61,7 +61,7 @@ npm run smoke        # Boot the raw-static app in headless Chrome (needs Chrome)
 
 Before opening a PR, check that:
 
-- The PR links the relevant bug report, feature proposal, or documentation issue.
+- The PR links the relevant bug report, feature proposal, or documentation issue: `Closes #123` when it fully resolves the issue, `Refs #123` when it is part of the work. Use the same keyword in the commit message. The issue closes when the commit reaches `main` at the next promotion, so a fixed issue can stay open for a few days after its PR merges.
 - Tests were added or updated when behavior changed.
 - `npm run lint` passes without errors.
 - `npm run lint:css` passes without errors when CSS changed.

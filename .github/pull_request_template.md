@@ -4,9 +4,9 @@
 
 ## Related issue
 
-<!-- Reference the associated issue as plain #123, without a closing keyword. Use N/A only for a develop -> main promotion PR. -->
+<!-- Write Closes #123 only when this PR fully resolves the issue, and Refs #123 when it is part of the work. Use the same keyword in the commit message. GitHub closes the issue when the commit reaches main at the next promotion. Use N/A only for a develop -> main promotion PR. -->
 
-#123
+Refs #123
 
 ## Verification
 
