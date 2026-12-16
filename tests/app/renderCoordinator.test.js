@@ -108,7 +108,7 @@ const baseDataset = {
 		{ name: 'value', type: 'number' },
 	],
 	selectedColumns: ['value'],
-	chartConfig: { activeTab: 'preview', bar: { enabled: true } },
+	chartConfig: { activeTab: 'charts', bar: { enabled: true } },
 };
 
 function setActiveDataset() {
@@ -443,6 +443,39 @@ describe('renderCoordinator', () => {
 		expect(mocks.renderDatasetWorkspace.mock.calls[0][1].previewRows).toBe(40);
 		expect(mocks.renderChartControlsSidebar).not.toHaveBeenCalled();
 		expect(mocks.renderCanvasPanel).not.toHaveBeenCalled();
+	});
+
+	it.each(['preview', 'panel'])('leaves the hidden chart controls sidebar unbuilt on the %s tab', async activeTab => {
+		const dataset = { ...baseDataset, chartConfig: { ...baseDataset.chartConfig, activeTab } };
+		setActiveDataset();
+		mocks.getActiveDataset.mockReturnValue(dataset);
+		const coordinator = await importCoordinator();
+		coordinator.setupStateSubscriptions();
+		const callbacks = stateCallbacks();
+
+		coordinator.runFullRefreshNow();
+		callbacks[mocks.STATE_EVENTS.DATASET_CONFIG_UPDATED]({ globalFilter: { rules: [], combine: 'AND' } });
+		flushFrame();
+
+		expect(mocks.renderDatasetWorkspace).toHaveBeenCalledTimes(2);
+		expect(mocks.renderChartControlsSidebar).not.toHaveBeenCalled();
+	});
+
+	it('builds the chart controls sidebar when the Charts tab opens', async () => {
+		const dataset = { ...baseDataset, chartConfig: { ...baseDataset.chartConfig, activeTab: 'preview' } };
+		setActiveDataset();
+		mocks.getActiveDataset.mockReturnValue(dataset);
+		const coordinator = await importCoordinator();
+		coordinator.setupStateSubscriptions();
+		const callbacks = stateCallbacks();
+		coordinator.runFullRefreshNow();
+
+		dataset.chartConfig.activeTab = 'charts';
+		callbacks[mocks.STATE_EVENTS.DATASET_CONFIG_UPDATED]({ activeTab: 'charts' });
+		flushFrame();
+
+		expect(mocks.renderChartControlsSidebar).toHaveBeenCalledTimes(1);
+		expect(mocks.renderChartControlsSidebar.mock.calls[0][0].dataset).toBe(dataset);
 	});
 
 	it('routes DATASET_CONFIG_UPDATED by payload and renders the workspace before the panel', async () => {
