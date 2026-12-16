@@ -33,11 +33,14 @@ export function getNumericFilterDomain(rows, column) {
 		if (!Number.isFinite(value)) continue;
 		min = Math.min(min, value);
 		max = Math.max(max, value);
-		if (!Number.isInteger(value)) {
-			const [mantissa, exponent = 0] = String(value).split('e');
-			const decimals = mantissa.split('.')[1]?.length || 0;
-			precision = Math.max(precision, decimals - Number(exponent));
-		}
+		if (Number.isInteger(value)) continue;
+		// The round trip is exact for a value with at most `precision` decimals, so
+		// only values that can raise the precision pay for the string conversion.
+		const scale = 10 ** precision;
+		if (Math.round(value * scale) / scale === value) continue;
+		const [mantissa, exponent = 0] = String(value).split('e');
+		const decimals = mantissa.split('.')[1]?.length || 0;
+		precision = Math.max(precision, decimals - Number(exponent));
 	}
 	return min <= max ? { min, max, step: 10 ** -precision || Number.MIN_VALUE } : null;
 }
