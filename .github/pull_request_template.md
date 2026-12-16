@@ -1,3 +1,5 @@
+<!-- Start the title with feat:, fix:, perf:, docs:, refactor:, test:, chore:, ci: or build:, and add ! before the colon for a breaking change. The prefix sets the label and the release-note category. -->
+
 ## Summary
 
 <!-- Describe what changed, why it changed, and any user-visible effect. -->
