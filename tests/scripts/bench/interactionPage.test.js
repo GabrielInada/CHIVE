@@ -89,6 +89,38 @@ it('retains partial evidence and clears User Timing on a preview timeout', async
 	}
 });
 
+it('keeps observing until the event entry for the actual input arrives', async () => {
+	let expected;
+	vi.stubGlobal('document', { addEventListener() {} });
+	vi.stubGlobal('chiveDebug', { getErrorLog: () => [] });
+	vi.stubGlobal('interactionTarget', { operation: 'click', element: { contains: () => true } });
+	vi.stubGlobal('interactionResult', null);
+	const tools = {
+		clock: () => 0,
+		frame: async () => 0,
+		startObservers: () => async check => { expected = check; },
+	};
+	const sample = async target => { target.start = 12; };
+	try {
+		await armInteraction(tools, sample, 10000, 3);
+		expect((await globalThis.interactionResult).error).toBeUndefined();
+		expect(expected({ events: [] })).toBe(false);
+		expect(expected({ events: [{ name: 'click', startTime: 40 }] })).toBe(false);
+		expect(expected({ events: [{ name: 'pointerdown', startTime: 12 }] })).toBe(false);
+		expect(expected({ events: [{ name: 'click', startTime: 12.4 }] })).toBe(true);
+		expect(expected({ events: null })).toBe(true);
+
+		// A zoom reports frames, not an event duration, so it never waits for one.
+		vi.stubGlobal('interactionTarget', { operation: 'zoom', element: { contains: () => true } });
+		await armInteraction(tools, sample, 10000, 3);
+		await globalThis.interactionResult;
+		expect(expected({ events: [] })).toBe(true);
+	} finally {
+		stopPerformanceRecording();
+		vi.unstubAllGlobals();
+	}
+});
+
 it('requires all wheel inputs before a zoom can finish', async () => {
 	const target = { operation: 'zoom', start: 1, inputs: 1, ready: () => true };
 	await expect(play(target, [18, 34, 10002])).rejects.toThrow(/10 s/);

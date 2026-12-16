@@ -84,7 +84,7 @@ export async function armInteraction(tools, sample, stopMs, steps) {
 	async function run() {
 		try {
 			await sample(target, tools, stopMs, steps, observation);
-			// Give Chrome time to deliver entries from the last paint.
+			// Let the last paint happen. stop() then waits for its entries.
 			await tools.frame();
 			await tools.frame();
 			if (operation === 'filter') {
@@ -92,7 +92,11 @@ export async function armInteraction(tools, sample, stopMs, steps) {
 			}
 		} finally {
 			controller.abort();
-			stop();
+			// Hover, click and filter report the input's event entry, which Chrome also
+			// holds until the frame after the input is presented.
+			const timed = ['hover', 'click', 'filter'].includes(operation) && Number.isFinite(target.start);
+			await stop(({ events }) => !timed || !events
+				|| events.some(entry => entry.name === eventName && Math.abs(entry.startTime - target.start) < 1));
 			observation.measures = timing.stopPerformanceRecording();
 		}
 		if (observation.measures.some(entry => !entry.detail.ok) || chiveDebug.getErrorLog().length) throw new Error('Interaction failed');

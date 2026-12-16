@@ -28,9 +28,16 @@ export function blockingTimes({ start, longTasks, longFrames }, end, { clipTasks
 		const until = Math.min(end, startTime + duration);
 		return Math.max(0, until - from);
 	}
+	const tasks = longTasks?.filter(inCase);
+	const frames = longFrames?.filter(inCase);
+	// Chrome can deliver a frame late or not at all. A long task with no frame means
+	// the frames are incomplete, so their blocking is unmeasured rather than lower.
+	const overlaps = (task, frame) => frame.startTime < task.startTime + task.duration
+		&& task.startTime < frame.startTime + frame.duration;
+	const unreported = frames && tasks?.some(task => !frames.some(frame => overlaps(task, frame)));
 	return {
-		blockedMs: longTasks?.filter(inCase).reduce((sum, task) => sum + blocked(task), 0) ?? null,
-		longFrameBlockingMs: longFrames?.filter(inCase).reduce((sum, frame) => sum + frame.blockingDuration, 0) ?? null,
+		blockedMs: tasks?.reduce((sum, task) => sum + blocked(task), 0) ?? null,
+		longFrameBlockingMs: unreported ? null : frames?.reduce((sum, frame) => sum + frame.blockingDuration, 0) ?? null,
 	};
 }
 

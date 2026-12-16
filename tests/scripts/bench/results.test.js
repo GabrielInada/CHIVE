@@ -19,7 +19,10 @@ function observation() {
 			{ startTime: 2200, duration: 75 },
 			{ startTime: 2400, duration: 90 },
 		],
-		longFrames: [{ startTime: 130, duration: 125, blockingDuration: 42 }],
+		longFrames: [
+			{ startTime: 130, duration: 125, blockingDuration: 42 },
+			{ startTime: 2195, duration: 85, blockingDuration: 25 },
+		],
 	};
 }
 
@@ -33,13 +36,32 @@ describe('CSV timings', () => {
 	it('keeps load, feedback and backend times separate and counts only excess task time in the case', () => {
 		expect(summarizeCsv(observation())).toEqual({
 			loadMs: 155, feedbackMs: 26, ingestMs: 80, persistMs: 110,
-			blockedMs: 55, longFrameBlockingMs: 42,
+			blockedMs: 55, longFrameBlockingMs: 67,
 		});
 	});
 
 	it('distinguishes unavailable observers and missing feedback from zero blocked time', () => {
 		const raw = { ...observation(), longTasks: null, longFrames: [], feedback: null };
 		expect(summarizeCsv(raw)).toMatchObject({ blockedMs: null, longFrameBlockingMs: 0, feedbackMs: null });
+	});
+
+	it('reports long-frame blocking as unmeasured when a long task in the case has no long frame', () => {
+		const raw = observation();
+		raw.longFrames = [];
+		expect(summarizeCsv(raw)).toMatchObject({ blockedMs: 55, longFrameBlockingMs: null });
+	});
+
+	it('does not let a later frame in the case stand in for the frame of a long task', () => {
+		const raw = observation();
+		raw.longTasks = [{ startTime: 170, duration: 80 }];
+		raw.longFrames = [{ startTime: 2195, duration: 85, blockingDuration: 25 }];
+		expect(summarizeCsv(raw).longFrameBlockingMs).toBeNull();
+	});
+
+	it('ignores a long task outside the case when checking for missing long frames', () => {
+		const raw = observation();
+		raw.longTasks = [{ startTime: 2400, duration: 90 }];
+		expect(summarizeCsv(raw).longFrameBlockingMs).toBe(67);
 	});
 
 	it('rejects missing or failed steps and a preview that never became visible', () => {
