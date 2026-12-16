@@ -16,7 +16,7 @@ and mode. Use `--trials 5` for screening and `--trials 10` to confirm a
 candidate boundary. The [baseline generator](#generate-a-baseline) combines
 repeated runs for review. The first reviewed `develop` baseline is still pending.
 
-Use Node 22 or later and Chrome or Chromium. Set `CHROME_PATH` if the browser
+Use Node 24 or later and Chrome or Chromium. Set `CHROME_PATH` if the browser
 is outside its usual install location. Generate the [core inputs](../../scripts/bench/datagen/README.md)
 once from the repository root, then run the benchmark whenever needed.
 
