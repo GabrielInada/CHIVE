@@ -2,6 +2,7 @@
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { openSettingsDialog } from '../../../src/features/settings/settingsDialog.js';
+import { createRenderLimitsField } from '../../../src/features/settings/renderLimitsField.js';
 import { setLocale } from '../../../src/services/i18nService.js';
 
 let handle;
@@ -20,6 +21,7 @@ describe('settings storage usage translation', () => {
 			tinColorRendering: 'optimized',
 			onLocaleChange: setLocale,
 			onTinColorRenderingChange() {},
+			renderLimitsField: createRenderLimitsField({ scatter: true, scatter3d: true, network: true, tin: false }, () => {}),
 			onGetStorageStatus: async () => ({
 				ok: true,
 				usage: 1258291,
@@ -43,6 +45,10 @@ describe('settings storage usage translation', () => {
 
 		await vi.waitFor(() => expect(usage.textContent).toBe(messages[nextLocale]));
 		expect(document.querySelector('.settings-storage-usage')).toBe(usage);
+		expect(document.querySelector('.settings-limits legend').textContent).toBe(
+			nextLocale === 'en' ? 'Rendering limits' : 'Limites de renderização',
+		);
+		expect(document.querySelector('.settings-limits [value="tin"]').checked).toBe(false);
 		expect(document.activeElement).toBe(select);
 		expect(usage.hidden).toBe(false);
 	});

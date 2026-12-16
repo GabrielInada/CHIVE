@@ -1,7 +1,7 @@
 /**
  * 3D-scatter Three.js renderer.
  *
- * Renders the sampled point set as a rotatable WebGL point cloud inside a
+ * Renders the selected point set as a rotatable WebGL point cloud inside a
  * wireframe unit cube. Data Z maps to the vertical axis (matching the TIN
  * chart's "Z is height" convention), data Y maps to scene depth.
  *
@@ -40,7 +40,7 @@ let descriptionCounter = 0;
  * @param {HTMLElement} container
  * @param {Array<Object<string, *>>} rows
  * @param {Object} config - Stored chart config.
- * @param {Object} context - Localized accessibility labels from presentation.
+ * @param {Object} context - Localized labels and session render approval from presentation.
  * @returns {import('../../../types.js').Result}
  *   `ok({ renderedCount, validCount, totalCount, sampled })`, or `fail`
  *   with `'no-valid-points'`, `'webgl-unavailable'`, `'render-error'`, or
@@ -53,7 +53,7 @@ export function renderScatter3dChart(container, rows, config = {}, context = {})
 
 	clearChartContainer(container);
 
-	const data = buildScatter3dPoints(rows, x, y, z);
+	const data = buildScatter3dPoints(rows, x, y, z, { renderAll: context.allowFullRender === true });
 	if (data.validCount === 0) return fail('no-valid-points');
 
 	const opts = normalizeScatter3dOptions(config);

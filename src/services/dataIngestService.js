@@ -26,6 +26,7 @@
 
 import { ok, fail } from '../utils/result.js';
 import { t } from './i18nService.js';
+import { startPerformanceStep } from './performanceMarks.js';
 
 /**
  * Map a worker progress stage to a localized user-facing label.
@@ -176,11 +177,19 @@ async function runDataWorker(input, config = {}) {
 		return fail(err?.message || 'worker-spawn-failed');
 	}
 
+	// The abort listener is added only after this await, so a cancel that
+	// arrived while the worker started has to be caught here.
+	if (signal?.aborted) {
+		try { worker.terminate(); } catch { /* ignore */ }
+		return fail('cancelled');
+	}
+
 	const id = generateId();
 
 	return new Promise((resolve) => {
 		let settled = false;
 		let watchdog = null;
+		let finishIngest;
 
 		const onAbort = () => {
 			if (settled) return;
@@ -188,8 +197,9 @@ async function runDataWorker(input, config = {}) {
 			resolve(fail('cancelled'));
 		};
 
-		const finalize = () => {
+		const finalize = (succeeded = false) => {
 			settled = true;
+			finishIngest?.(succeeded);
 			clearTimeout(watchdog);
 			try { worker.terminate(); } catch { /* ignore */ }
 			if (signal && typeof signal.removeEventListener === 'function') {
@@ -280,7 +290,7 @@ async function runDataWorker(input, config = {}) {
 					resolve(fail('ingest-malformed-result'));
 					return;
 				}
-				finalize();
+				finalize(true);
 				resolve(ok({ value: message.result }));
 				return;
 			}
@@ -323,6 +333,7 @@ async function runDataWorker(input, config = {}) {
 		const options = typeof onRowCount === 'function'
 			? { ...input.options, awaitRowCount: true }
 			: input.options || {};
+		if (input.kind !== 'join') finishIngest = startPerformanceStep('ingest');
 		try {
 			worker.postMessage({ id, ...input, options });
 		} catch (err) {

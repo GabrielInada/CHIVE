@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+message: "If you use CHIVE in your research, please cite it using the information below."
+type: software
+title: "CHIVE: Connected Hierarchical Interactive Visualization Engine"
+authors:
+  - family-names: Inada
+    given-names: Gabriel Junichiro Soares
+  - family-names: Pinheiro
+    given-names: Lucas André Oliveira
+  - family-names: Franco
+    given-names: Roberto Yuri da Silva
+abstract: >-
+  CHIVE is a browser application for exploring CSV and JSON data. Users can
+  filter and join datasets, create interactive charts, and export dashboards
+  as SVG.
+repository-code: "https://github.com/GabrielInada/CHIVE"
+url: "https://apps.roberto.eti.br/chive/"
+license: MIT
+version: 0.0.1
+date-released: 2026-12-16

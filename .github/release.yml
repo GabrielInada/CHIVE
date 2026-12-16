@@ -1,0 +1,22 @@
+# Generated release notes, grouped by the labels pr-labels.yml applies from
+# pull request titles. A pull request appears in the first category it matches.
+changelog:
+  exclude:
+    labels:
+      - release
+  categories:
+    - title: Breaking changes
+      labels: [breaking]
+    - title: Features
+      labels: [feature]
+    - title: Performance
+      labels: [performance]
+    - title: Fixes
+      labels: [bug]
+    - title: Documentation
+      labels: [documentation]
+    - title: Maintenance
+      labels: [refactor, tests, chores, ci]
+    # Keeps a pull request whose labeling failed visible in the notes.
+    - title: Other changes
+      labels: ['*']

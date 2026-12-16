@@ -88,6 +88,8 @@ keeps the selection, so switching back restores it.
 - **Aggregation behavior:** numeric X/Y plot points directly; a categorical axis can jitter
   points or aggregate them per category pair. Log scale drops values at or below zero.
   Regression needs both axes numeric and at least two points.
+- Large scatter plots use a sample by default. Choose **Attempt full render**
+  for this chart or change the [rendering limits](guide.md#rendering-limits) for this tab.
 - **Good sample dataset:** Iris (e.g. `PetalLengthCm` vs `PetalWidthCm`, colored by
   `Species`).
 - **Common empty states:** fewer than two columns selected; not enough positive values for
@@ -134,6 +136,8 @@ keeps the selection, so switching back restores it.
   link opacity, alpha decay, zoom scale), node labels, legend, and edge color mode.
 - **Aggregation behavior:** nodes are derived from the distinct source/target values; edges
   come from the rows.
+- Large graphs ask before drawing by default. Choose **Attempt full render**
+  for this graph or change the [rendering limits](guide.md#rendering-limits) for this tab.
 - **Good sample dataset:** none bundled. Use the
   [network CSV example](#csv-examples-for-network-and-tin).
 - **Common empty states:** missing source or target column; no usable nodes or edges after
@@ -176,9 +180,10 @@ keeps the selection, so switching back restores it.
   package layout, sampling, and lifecycle.
 - **Required data:** numeric X, Y, and Z columns. Z maps to the vertical axis.
 - **Optional settings:** point size, point opacity, point color, custom title.
-- **Aggregation behavior:** none. Every row with finite X, Y, and Z is a point. Very large
-  datasets are sampled down to a render budget (the chart says how many of the valid points
-  it is showing; the rows carrying each axis minimum and maximum are always kept).
+- **Aggregation behavior:** none. Each row with finite X, Y and Z is a point.
+  By default, large datasets use a sample that keeps the axis extremes.
+  The chart shows the number drawn. To draw all valid points, turn off
+  the [3D scatter limit](guide.md#rendering-limits).
 - **Good sample dataset:** Terrain Surface (`x`, `y`, `z`), or Iris with three numeric
   measurements.
 - **Pilot limitations:** requires WebGL; no SVG download button (panel exports omit it and
@@ -196,10 +201,10 @@ keeps the selection, so switching back restores it.
 - **Optional settings:** fill mode (smooth / flat), subdivision depth, color ramp presets
   (viridis, plasma, magma, inferno, turbo, grays, terrain, custom), gradient colors and
   distribution, isolines, threshold line, edges, points, hull, and Z labels.
-- **Browser rendering mode:** **Settings > Performance** selects Optimized (at most
+- **Browser rendering mode:** **Settings → Performance** selects Optimized (at most
   128 surface color groups) or Full ramp (exact computed ramp colors with potentially
-  more SVG paths). This preference is not part of the dataset or project. Both modes
-  retain the adaptive surface-detail limit.
+  more SVG paths). The [TIN surface detail limit](guide.md#rendering-limits)
+  works independently of the color mode.
 - **Aggregation behavior:** none. Every qualifying row is a vertex. Triangulation needs at
   least three points with finite X, Y, and Z.
 - **Good sample dataset:** Terrain Surface (`x`, `y`, `z`), a bundled synthetic sample

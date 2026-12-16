@@ -57,6 +57,12 @@ describe('resolveSurfaceDepth', () => {
 		expect(resolveSurfaceDepth({ ...base, triangleCount: 1100, requestedDepth: 4 })).toBe(3);
 	});
 
+	it('keeps the supported depth range and constant-Z behavior with the limit off', () => {
+		const full = { ...base, allowFullRender: true, triangleCount: 300000, requestedDepth: 99 };
+		expect(resolveSurfaceDepth(full)).toBe(TIN_CHART.maxSubdivisionDepth);
+		expect(resolveSurfaceDepth({ ...full, zMax: full.zMin })).toBe(0);
+	});
+
 	it('floors at 0 when the base triangulation alone exceeds the budget', () => {
 		expect(resolveSurfaceDepth({ ...base, triangleCount: 300000, requestedDepth: 4 })).toBe(0);
 	});

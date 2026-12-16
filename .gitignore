@@ -2,6 +2,8 @@ node_modules/
 dist/
 coverage/
 internalDocs/
+bench-results/
+__pycache__/
 
 # This is sad, but what can i even do?
 CLAUDE.md

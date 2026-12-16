@@ -1,9 +1,16 @@
 // @vitest-environment jsdom
 
 import { renderContext } from '../../renderContext.js';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderNetworkGraph } from '../../../../src/charts/network/renderers/svg.js';
+import { CHART_DISPOSE_HOOK, clearChartContainer } from '../../../../src/charts/shared/containerLifecycle.js';
 import { hideChartTooltip } from '../../../../src/charts/shared/tooltip/tooltip.js';
+
+function drawOneLink(container) {
+	const config = { source: 'source', target: 'target' };
+	renderNetworkGraph(container, [{ source: 'A', target: 'B' }], config, renderContext(config));
+	return container.__chive_network_simulation__;
+}
 
 function stubScreenCTM(container) {
 	const identity = {
@@ -40,6 +47,10 @@ describe('network graph visualization', () => {
 	beforeEach(() => {
 		document.body.innerHTML = '<div id="network"></div>';
 		hideChartTooltip();
+	});
+
+	afterEach(() => {
+		clearChartContainer(document.getElementById('network'));
 	});
 
 	it('renders links and nodes from source/target columns', () => {
@@ -171,6 +182,7 @@ describe('network graph visualization', () => {
 
 	it('refuses geometry above the automatic link budget without explicit approval', () => {
 		const container = document.getElementById('network');
+		const stop = vi.spyOn(drawOneLink(container), 'stop');
 		const rows = Array.from({ length: 2001 }, () => ({ source: 'A', target: 'B' }));
 
 		const result = renderNetworkGraph(container, rows, {
@@ -185,6 +197,8 @@ describe('network graph visualization', () => {
 			linksCount: 2001,
 		});
 		expect(container.querySelector('svg')).toBeNull();
+		expect(stop).toHaveBeenCalledOnce();
+		expect(container[CHART_DISPOSE_HOOK]).toBeUndefined();
 	});
 
 	it('attempts complete over-budget geometry after explicit approval', () => {
@@ -200,7 +214,6 @@ describe('network graph visualization', () => {
 
 		expect(result).toMatchObject({ ok: true, nodesCount: 2, linksCount: 2001 });
 		expect(container.querySelectorAll('.network-link')).toHaveLength(2001);
-		container.__chive_network_simulation__?.stop();
 	});
 
 	it('pins the tooltip when a node is clicked', () => {
@@ -318,8 +331,7 @@ describe('network graph visualization', () => {
 			target: '',
 		}, renderContext({ source: 'source', target: '' })).ok).toBe(false);
 
-		const previousSimulation = { stop: vi.fn() };
-		container.__chive_network_simulation__ = previousSimulation;
+		const stop = vi.spyOn(drawOneLink(container), 'stop');
 		const rows = [
 			{ source: 'A', target: 'B', weight: -1, group: 'Group 1' },
 			{ source: 'B', target: 'C', weight: 'bad', group: '' },
@@ -347,7 +359,7 @@ describe('network graph visualization', () => {
 		}, renderContext({ source: 'source', target: 'target' }));
 
 		expect(result.ok).toBe(true);
-		expect(previousSimulation.stop).toHaveBeenCalledTimes(1);
+		expect(stop).toHaveBeenCalledOnce();
 		expect(container.textContent).toContain('Network Title');
 		const title = Array.from(container.querySelectorAll('text'))
 			.find(node => node.textContent === 'Network Title');

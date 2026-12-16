@@ -5,9 +5,8 @@
  * derived from the union of source/target columns; edge weights and node
  * groups are optional accessors. Supports pan/zoom and node drag.
  *
- * The simulation instance is cached on the container under
- * `SIMULATION_KEY` so re-renders can reuse the same force layout (avoids
- * the visual jump that a fresh simulation would cause).
+ * Each render starts its own simulation. The container's dispose hook
+ * stops it before the SVG is removed, even when no chart replaces it.
  *
  * Internal D3 helpers (force setup, drag handlers, zoom integration) are
  * intentionally undocumented per the Tier 5 plan.
@@ -36,6 +35,7 @@ import {
 import { togglePinnedFilterTooltip } from '../../shared/tooltip/filterActions.js';
 import { toCategoryToken } from '../../../domain/filters/filterRule.js';
 import { CHART_DIMENSIONS } from '../../../config/charts/definitions.js';
+import { CHART_DISPOSE_HOOK, clearChartContainer } from '../../shared/containerLifecycle.js';
 import { resolveChartWidth } from '../../shared/chartWidth.js';
 import { allowChartZoom } from '../../shared/gestures.js';
 import { NETWORK_GRAPH } from '../../../config/charts/definitions/network.js';
@@ -48,16 +48,6 @@ import { buildNetworkData } from '../data.js';
 
 const SIMULATION_KEY = '__chive_network_simulation__';
 let gradientRenderCounter = 0;
-
-function stopPreviousSimulation(container) {
-	const previous = container?.[SIMULATION_KEY];
-	if (previous && typeof previous.stop === 'function') {
-		previous.stop();
-	}
-	if (container) {
-		container[SIMULATION_KEY] = null;
-	}
-}
 
 /**
  * Render a network graph into `container`. Returns `ok()` on success, or
@@ -92,12 +82,12 @@ export function renderNetworkGraph(container, rows, config = {}, context = {}) {
 	if (network.nodes.length === 0 || network.links.length === 0) {
 		return fail('insufficient-data');
 	}
+	clearChartContainer(container);
+	hideChartTooltip();
+
 	const exceedsRenderBudget = network.nodes.length > NETWORK_GRAPH.maxNodes
 		|| network.links.length > NETWORK_GRAPH.maxLinks;
 	if (exceedsRenderBudget && allowFullRender !== true) {
-		stopPreviousSimulation(container);
-		container.replaceChildren();
-		hideChartTooltip();
 		return {
 			...fail('render-budget-exceeded'),
 			nodesCount: network.nodes.length,
@@ -105,10 +95,6 @@ export function renderNetworkGraph(container, rows, config = {}, context = {}) {
 		};
 	}
 	const gradientPrefix = `network-link-gradient-${++gradientRenderCounter}`;
-
-	container.replaceChildren();
-	hideChartTooltip();
-	stopPreviousSimulation(container);
 
 	const width = resolveChartWidth(container, CHART_DIMENSIONS.scatter.width);
 	const height = chartHeight;
@@ -152,6 +138,11 @@ export function renderNetworkGraph(container, rows, config = {}, context = {}) {
 		.force('center', forceCenter(0, 0));
 
 	container[SIMULATION_KEY] = simulation;
+	container[CHART_DISPOSE_HOOK] = () => {
+		simulation.stop();
+		simulation.on('tick', null);
+		container[SIMULATION_KEY] = null;
+	};
 
 	const buildNodeTooltipContent = (nodeData) => {
 		const content = document.createElement('div');

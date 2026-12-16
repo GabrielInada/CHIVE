@@ -1,12 +1,14 @@
+<!-- Start the title with feat:, fix:, perf:, docs:, refactor:, test:, chore:, ci: or build:, and add ! before the colon for a breaking change. The prefix sets the label and the release-note category. -->
+
 ## Summary
 
 <!-- Describe what changed, why it changed, and any user-visible effect. -->
 
 ## Related issue
 
-<!-- Reference the associated issue as plain #123, without a closing keyword. Use N/A only for a develop -> main promotion PR. -->
+<!-- Write Closes #123 only when this PR fully resolves the issue, and Refs #123 when it is part of the work. Use the same keyword in the commit message. GitHub closes the issue when the commit reaches main at the next promotion. Use N/A only for a develop -> main promotion PR. -->
 
-#123
+Refs #123
 
 ## Verification
 
@@ -18,6 +20,19 @@
 - Raw-static smoke test (`python -m http.server 8080`):
 
 <!-- The raw-static smoke test is required for changes to imports, workers, assets, deployment, or runtime dependency loading. Otherwise, explain why it is N/A. -->
+
+## Performance evidence (`perf:` PRs only)
+
+<!-- Paired rounds as described in docs/development/performance-standard.md#proven-improvements. Write N/A for other PRs. -->
+
+- Case (operation, chart, size, CPU profile, metric):
+- Median new/old ratio and interval (second smallest to second largest):
+- Rounds faster by more than t:
+- t and its calibration date:
+- Order scheme:
+- Old and new commits:
+- Chrome version and CPU affinity:
+- Command or script:
 
 ## Screenshots or recordings
 

@@ -4,7 +4,7 @@
  * Pure: rows plus three column names in, plottable points plus honest
  * counts out. No DOM, no state, no vendor imports.
  *
- * Sampling policy: when the valid points exceed the render budget
+ * By default, when the valid points exceed the render budget
  * (`SCATTER3D_CHART.maxPoints`), the sample always keeps the rows that
  * carry each axis minimum and maximum (de-duped by row position, one row
  * can carry several extrema) and fills the remaining budget by
@@ -39,6 +39,7 @@ import { sampleWithExtrema } from '../shared/pointSampling.js';
  * @param {string} x - Numeric column for the X axis.
  * @param {string} y - Numeric column for the Y axis.
  * @param {string} z - Numeric column for the Z axis.
+ * @param {{ renderAll?: boolean }} [options] - Skip sampling after explicit approval.
  * @returns {{
  *   points: Array<{ x: number, y: number, z: number, index: number }>,
  *   extents: Scatter3dExtents | null,
@@ -48,7 +49,7 @@ import { sampleWithExtrema } from '../shared/pointSampling.js';
  *   sampled: boolean,
  * }} `extents` is `null` when there are no valid points.
  */
-export function buildScatter3dPoints(rows, x, y, z) {
+export function buildScatter3dPoints(rows, x, y, z, { renderAll = false } = {}) {
 	const totalCount = Array.isArray(rows) ? rows.length : 0;
 	const valid = [];
 	for (let index = 0; index < totalCount; index++) {
@@ -68,7 +69,7 @@ export function buildScatter3dPoints(rows, x, y, z) {
 
 	const extents = computeExtents(valid);
 
-	if (validCount <= SCATTER3D_CHART.maxPoints) {
+	if (renderAll || validCount <= SCATTER3D_CHART.maxPoints) {
 		return { points: valid, extents, renderedCount: validCount, validCount, totalCount, sampled: false };
 	}
 

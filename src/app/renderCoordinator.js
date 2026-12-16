@@ -45,6 +45,7 @@ import {
 } from '../features/datasetWorkspace/datasetController.js';
 import { syncSidebarToTab } from './uiManager.js';
 import { recordDiagnosticError } from '../services/diagnostics.js';
+import { measureSyncStep } from '../services/performanceMarks.js';
 import { t } from '../services/i18nService.js';
 import { showFeedback } from '../ui/feedback.js';
 import { throttle } from '../utils/throttle.js';
@@ -56,6 +57,7 @@ const RENDER_REGIONS = Object.freeze({
 	controls: 'controls',
 	panel: 'panel',
 });
+const FULL_RENDER_REGIONS = Object.values(RENDER_REGIONS);
 
 /**
  * Report a render error through the shared internal-error channel.
@@ -98,8 +100,8 @@ function renderDirtyRegions(regions) {
 const scheduler = createRenderScheduler({
 	requestFrame: callback => window.requestAnimationFrame(callback),
 	cancelFrame: id => window.cancelAnimationFrame(id),
-	renderFull: refreshView,
-	renderRegions: renderDirtyRegions,
+	renderFull: () => measureSyncStep('render', refreshView, FULL_RENDER_REGIONS),
+	renderRegions: regions => measureSyncStep('render', () => renderDirtyRegions(regions), regions),
 	onError: reportRefreshError,
 });
 
@@ -177,11 +179,11 @@ export function setupStateSubscriptions() {
  * The active dataset's shown dataset, derived once per render pass.
  *
  * @private
+ * @param {Dataset | null} [dataset] - A filter preview supplies the active dataset with its pending filter.
  * @returns {ShownDataset | null} `null` when no dataset is active.
  */
-function deriveActiveShownDataset() {
-	const dataset = getActiveDataset();
-	return dataset ? deriveShownDataset(dataset) : null;
+function deriveActiveShownDataset(dataset = getActiveDataset()) {
+	return dataset ? measureSyncStep('filter', () => deriveShownDataset(dataset)) : null;
 }
 
 /**
@@ -210,7 +212,7 @@ function renderFilterPreview() {
 	const dataset = getActiveDataset();
 	if (!preview || dataset?.id !== preview.datasetId) return;
 	try {
-		const shown = deriveShownDataset({
+		const shown = deriveActiveShownDataset({
 			...dataset,
 			chartConfig: { ...dataset.chartConfig, globalFilter: preview.filter },
 		});
@@ -304,10 +306,14 @@ function renderActiveDatasetWorkspace(shown, previewRows) {
 }
 
 /**
+ * The controls sidebar is visible only on the Charts tab, so other tabs skip
+ * the rebuild. Opening the Charts tab writes `activeTab`, which schedules this
+ * region and builds the sidebar from current state.
+ *
  * @param {ShownDataset | null} shown
  */
 function renderChartControlsView(shown) {
-	if (!shown) return;
+	if (!shown || shown.dataset.chartConfig?.activeTab !== 'charts') return;
 	renderChartControlsSidebar(shown);
 }
 

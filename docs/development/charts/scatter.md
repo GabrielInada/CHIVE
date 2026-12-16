@@ -350,7 +350,9 @@ which passes config unchanged and supplies a separate context with localized tex
 `axisTypes` from `columnTypeByName`, callbacks and render-budget approval to
 `renderScatterPlot`. On failure the presentation flow shows
 `chive-chart-empty-scatter-log` for `log-no-positive`, else `chive-chart-empty-scatter`,
-in both the workspace and Panel. Sampling notices keep their existing approval flow.
+in both the workspace and Panel. The [render budget](../../../src/charts/shared/renderBudget.js)
+accepts an individual container approval or a page-wide override for scatter.
+Restoring the scatter limit clears both for that chart type.
 
 ### 6.2 Panel view
 
@@ -565,6 +567,10 @@ Package tests live under [tests/charts/scatter/](../../../tests/charts/scatter):
 ---
 
 ## 14. Quick reference
+
+The [rendering limit experiment](../rendering-limit-screening.md#scatter)
+compares automatic sampling with full detail and measures tooltip responses
+separately from opening the chart.
 
 **Element IDs** ([workspaceDomIds.js](../../../src/charts/workspaceDomIds.js)): container
 `chart-scatter-container`, block `chart-block-scatter`. Control IDs are `viz-…` or

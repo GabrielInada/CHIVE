@@ -125,12 +125,12 @@ flowchart TB
     RENDERER --> OUTPUT["SVG + force simulation"]
 ```
 
-Unlike the other charts, the render does not end at a static SVG: it starts a simulation that
-keeps ticking and repositioning nodes until it cools. The running simulation is cached on the
-container under a private key so the **next** render can stop it before building a fresh
-layout, preventing an orphaned simulation from ticking on a replaced DOM. The container
-contents are still fully replaced each render. Panel config, rows, and columns are detached
-`structuredClone` captures
+The renderer starts a simulation that repositions nodes until it cools. It registers a
+disposer on the container so `clearChartContainer` stops the simulation, removes its tick
+listener and releases the reference before removing the SVG. This includes switching
+away from Visualizations or filtering out every edge.
+
+Panel config, rows, and columns are detached `structuredClone` captures
 (see [Architecture reference](../architecture-reference.md)).
 
 ---
@@ -229,8 +229,9 @@ which passes config unchanged and supplies localized text, callbacks and render-
 approval in a separate context to `renderNetworkGraph`. Its options module reads the stored
 `weight` and `group` keys; filter tooltips use `config.source` and `config.target`. Any
 ordinary failure shows the single `chive-chart-empty-network` message through the
-presentation flow, in both the workspace and Panel. The render-budget approval notice
-keeps its own existing handling.
+presentation flow, in both the workspace and Panel. With the network limit on,
+exceeding either the node or link budget requires approval for the container.
+The [page override](../../user/guide.md#rendering-limits) covers both budgets.
 
 ### 6.2 Panel view
 
@@ -257,7 +258,7 @@ to 1). If no nodes or links survive, `fail('insufficient-data')`.
 
 ### 7.2 SVG, simulation setup, and lifecycle
 
-The container is wiped, any previous simulation is stopped, and a centered `viewBox` SVG is
+The previous simulation stops, the container is cleared, and a centered `viewBox` SVG is
 built. `forceSimulation(nodes)` is configured with the link, charge, and centering forces and
 the clamped alpha decay (section 2.2 to 2.3), then cached on the container. Fresh copies of the
 node and link objects are used so the simulation mutates its own working set, not the cached
@@ -342,8 +343,7 @@ and config, draws the nodes and edges, and stops the export simulation.
   ("Select valid source and target columns to render the network graph.").
 - **Missing weight** defaults each edge to weight 1; non-positive weights are treated as 1.
 - **Blank source/target cells** skip that edge.
-- **Re-render lifecycle**: the previous simulation is stopped before a new one starts, so a
-  replaced container never keeps ticking.
+- **Simulation lifetime** ends when the workspace or Panel clears or replaces the chart.
 - **Detached panel captures**: a panel network re-simulates from its capture and carries no
   filter actions in tooltips.
 

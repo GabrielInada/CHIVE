@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../src/i18n/en.json';
 import { CHART_DEFINITIONS } from '../../../src/config/charts/definitions.js';
 import { getPanelChartRenderer, SUPPORTED_PANEL_CHART_TYPES } from '../../../src/charts/registries/panel.js';
+import { mountSlot, teardownSlot } from '../../../src/features/panel/slots/lifecycle.js';
 import { renderChartSnapshot } from '../../../src/features/panel/slots/renderChartSnapshot.js';
 import { clearChartContainer } from '../../../src/charts/shared/containerLifecycle.js';
 
@@ -83,7 +84,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-	for (const container of document.body.children) container.__chive_network_simulation__?.stop();
+	for (const container of document.body.children) clearChartContainer(container);
 });
 
 describe('panel chart registry and render bridge', () => {
@@ -113,6 +114,18 @@ describe('panel chart registry and render bridge', () => {
 });
 
 describe('Panel captures', () => {
+	it('stops a live network simulation exactly once when its slot is torn down', () => {
+		const container = mount();
+		mountSlot(container, { type: 'network', config: configFor('network'), dataSnapshot: rows, columnsSnapshot });
+		const stop = vi.spyOn(container.__chive_network_simulation__, 'stop');
+
+		teardownSlot(container);
+		teardownSlot(container);
+
+		expect(stop).toHaveBeenCalledOnce();
+		expect(container.__chive_network_simulation__).toBeNull();
+	});
+
 	it.each(svgTypes)('%s: fits a narrow slot without changing the stored capture', type => {
 		const container = mount();
 		container.className = 'panel-chart-container';

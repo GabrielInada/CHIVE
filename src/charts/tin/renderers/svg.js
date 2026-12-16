@@ -25,8 +25,8 @@
  *   <path>. Lossless with respect to the per-leaf color; can emit more paths
  *   than the bucketed mode.
  *
- * Both modes share the same triangulation, subdivision traversal, and adaptive
- * depth budget. Flat fill mode is grouped the same way, and a constant-Z
+ * Both modes use the same triangulation, subdivision traversal and page
+ * setting for the depth budget. Flat fill is grouped the same way, and a constant-Z
  * surface paints at the ramp's low color in either mode.
  *
  * @typedef {import('../../../types.js').Result} Result
@@ -160,6 +160,7 @@ export function renderTinChart(container, rows, config = {}, context = {}) {
 	const triangleCount = tris.length / 3;
 	const effectiveSubdivisionDepth = resolveSurfaceDepth({
 		requestedDepth: cfg.requestedSubdivisionDepth,
+		allowFullRender: context.allowFullRender === true,
 		fillMode: cfg.fillMode,
 		zMin,
 		zMax,
