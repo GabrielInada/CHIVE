@@ -40,14 +40,17 @@ export function selectPreviewIntervals({ 'preview-ms': value, interactions, data
 	return [...new Set(parts.map(Number))];
 }
 
+export function interactionVariants({ chart, operation }, previewIntervals = []) {
+	// A null wait keeps the callback registered at startup as the control.
+	return chartModes(chart).flatMap(mode => previewIntervals.length
+		? [null, ...previewIntervals].map(previewMs => ({ chart, operation, mode, previewMs }))
+		: [{ chart, operation, mode }]);
+}
+
 export async function runInteractions(files, selected, measure, plan, previewIntervals = []) {
 	const cases = [];
-	for (const { chart, operation } of selected) {
-		// A null wait keeps the callback registered at startup as the control.
-		const variants = chartModes(chart).flatMap(mode => previewIntervals.length
-			? [null, ...previewIntervals].map(previewMs => ({ chart, operation, mode, previewMs }))
-			: [{ chart, operation, mode }]);
-		cases.push(...await runSeries(files, measure, variants, plan));
+	for (const target of selected) {
+		cases.push(...await runSeries(files, measure, interactionVariants(target, previewIntervals), plan));
 	}
 	return cases;
 }

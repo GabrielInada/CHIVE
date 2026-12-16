@@ -15,6 +15,7 @@ By default it runs one exploratory trial per size, operation, CPU profile
 and mode. Use `--trials 5` for screening and `--trials 10` to confirm a
 candidate boundary. The [baseline generator](#generate-a-baseline) combines
 repeated runs for review. The first reviewed `develop` baseline is still pending.
+Use `--compare` to measure two commits in [paired rounds](#run-the-rounds).
 
 Use Node 24 or later and Chrome or Chromium. Set `CHROME_PATH` if the browser
 is outside its usual install location. Generate the [core inputs](../../scripts/bench/datagen/README.md)
@@ -268,9 +269,9 @@ conditions. Keep raw reports and generated CSVs under `bench-results/`.
 Refresh the published baseline at each minor release that contains a
 `performance` pull request, and always at 1.0.0. Once a baseline is
 published, each release note links the current baseline and the CHIVE
-version it measured. A paired regression check against the previous
-release follows when the harness can run paired commits
-([#373](https://github.com/GabrielInada/CHIVE/issues/373)).
+version it measured. To check a release candidate for regressions,
+compare it with the previous release tag in [paired rounds](#run-the-rounds),
+for example `--compare v0.0.1 --head develop`.
 
 ## Proven improvements
 
@@ -298,17 +299,41 @@ claimed as general on at least two sizes or dataset variations.
 
 Use one machine on AC power with other programs closed. On a hybrid CPU,
 [pin Chrome](#hybrid-cpus) with `--cpu-affinity performance` for every run.
-Calibrate first: run the protocol with one commit in both arms and take
-t as the larger of 5% and that run's widest excursion. Repeat the
-calibration when the machine, its power or affinity settings, or the
+
+`--compare <base>` runs the rounds. It checks out the base commit in a
+temporary `git worktree` and serves it beside the working tree, the
+head, in the same Chrome. `--head <ref>` measures a commit in place of
+the working tree. If a run is interrupted, `git worktree prune` clears
+the leftover checkout. The working tree's benchmark code measures both arms,
+so both commits need the app hooks it uses, such as `chiveDebug` and the
+`chive:*` step measures. Select the case with `--charts`,
+`--interactions` and `--sizes`. Each case runs at both CPU profiles.
+
+Calibrate first with one commit in both arms. The A/A report gives each
+case's excursion, and t is the larger of 5% and that excursion. Repeat
+the calibration when the machine, its power or affinity settings, or the
 Chrome major version changes.
 
-Then run ten rounds. Each round measures the old and new commits once
-each in fresh browser contexts, in random order, with each commit first
-in five rounds. Run one excluded warm-up of each commit before the first
-round. Until the harness runs paired commits, alternate by hand within
-one Chrome session, for example with the old commit checked out in a
-`git worktree` and served separately.
+```sh
+npm run bench -- --compare develop --head develop --charts scatter --sizes 10000 --cpu-affinity performance
+npm run bench -- --compare develop --charts scatter --sizes 10000 --cpu-affinity performance --threshold-from bench-results/aa-charts-<date>.json
+```
+
+Each case runs one excluded warm-up of each commit, then ten rounds.
+Each round measures both commits once in fresh browser contexts, in
+random order, with each commit first in five rounds. `--rounds 5`
+screens, and `--rounds 20` runs a declared extension. `--metric`
+declares the metric. The default is the case's target metric, such as
+`renderMs` for a chart. `renderStepMs` and `filterStepMs` total the
+app's render or filter steps in a trial, a continuous metric for a
+change that saves a fixed amount of work. `--threshold-from` reads t for
+each case from an A/A report. It refuses a report measured with another
+CPU, affinity mask, Chrome major version or number of rounds.
+
+The command writes `paired-*.md` and `.json`, or `aa-*` for an A/A run,
+in `bench-results/`. The table gives each case's median ratio, interval,
+rounds faster and slower by more than t, t and verdict. A verdict without
+a calibrated t is marked uncalibrated and does not support a claim.
 
 ### Decide
 

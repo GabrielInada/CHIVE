@@ -51,7 +51,7 @@ export function summarizeCsv(observation) {
 	};
 }
 
-async function measureTrial(file, rate, variant, trial, measure) {
+export async function measureTrial(file, rate, variant, trial, measure) {
 	const result = { ...variant, rate, rows: file.rows, sha256: file.sha256, trial };
 	try {
 		Object.assign(result, await measure(file, rate, variant, trial));
