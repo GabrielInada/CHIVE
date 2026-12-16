@@ -349,7 +349,7 @@ describe('getNumericFilterDomain', () => {
       ...Array.from({ length: 2000 }, () => Number((random() * 1000 - 500).toFixed(3))),
       ...Array.from({ length: 2000 }, () => random() * 1e6),
       ...Array.from({ length: 500 }, () => Number((random() * 10).toFixed(Math.floor(random() * 9)))),
-      1.005, 0.1, 0.7, 123456789.123, 9007199254740993, 5e-324, 1.7976931348623157e308, -0, 2 ** 53 + 0.5,
+      1.005, 0.1, 0.7, 123456789.123, 2 ** 53 + 2, 5e-324, 1.7976931348623157e308, -0, 2 ** 51 + 0.5,
     ];
     for (let start = 0; start < values.length; start += 450) {
       const rows = values.slice(start, start + 900).map(x => ({ x }));
