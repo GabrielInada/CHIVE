@@ -145,6 +145,8 @@ it.each([
 	['ambiguous dates', run => { run.machine.date = '12/13/2026'; }, /date/i],
 	['different commits', run => { run.machine.commit = 'b'.repeat(40); }, /commit/i],
 	['different browsers', run => { run.machine.chrome = 'Chrome/149'; }, /machine/i],
+	['pinned and unpinned Chrome', run => { run.machine.cpuAffinity = '0xf'; }, /machine/i],
+	['Chrome outside its CPU affinity', run => { run.machine.cpuAffinityLost = 'Chrome processes outside CPU affinity 0xf: GPU 7 (0xfff)'; }, /affinity/i],
 	['different seed', run => { run.inputs.seed++; }, /seed/i],
 	['changed generator', run => { run.inputs.versions.numpy = '3'; }, /version/i],
 	['missing profile', run => { delete run.inputs.files[0].profile; }, /profile/i],
@@ -245,6 +247,19 @@ it('renders a self-contained table from JSON with separate phases, dates, machin
 	expect(table).toContain('9 of 10');
 	expect(table).toContain('| load | CSV | n/a | 4× | 100 | none | n/a | 100 |');
 	expect(table.endsWith('\n')).toBe(true);
+});
+
+it('records the CPU affinity of pinned reports in the profile and the table', async () => {
+	const screening = await csv();
+	const confirmation = await csv(100, '10');
+	for (const run of [screening, confirmation]) run.machine.cpuAffinity = '0xf';
+	const baseline = buildBaseline([screening, confirmation]);
+	expect(baseline.machine.cpuAffinity).toBe('0xf');
+	expect(formatBaseline(baseline)).toContain('Chrome ran on the logical processors in CPU affinity mask 0xf.');
+
+	const unpinned = buildBaseline([await csv()]);
+	expect(unpinned.machine.cpuAffinity).toBeNull();
+	expect(formatBaseline(unpinned)).not.toContain('CPU affinity');
 });
 
 it('excludes one chart from a named report and records which run lost it', async () => {

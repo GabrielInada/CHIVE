@@ -8,6 +8,7 @@ import path from 'node:path';
 import { clearTimeout, setTimeout } from 'node:timers';
 import { fileURLToPath, URL } from 'node:url';
 import { RUNTIME_FILE_SET } from '../runtime-manifest.mjs';
+import { checkChromeAffinity, chromeAffinities, startPinned } from './cpuAffinity.mjs';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 export const STEP_TIMEOUT_MS = 30_000;
@@ -84,7 +85,7 @@ function findChrome() {
 	return found;
 }
 
-async function launchChrome(profileDir) {
+async function launchChrome(profileDir, cpuAffinity) {
 	const args = [
 		'--headless=new',
 		'--remote-debugging-port=0',
@@ -98,7 +99,8 @@ async function launchChrome(profileDir) {
 	// Ubuntu runners block the user namespaces Chrome's sandbox needs. The page
 	// is our own code from 127.0.0.1, so CI runs without it.
 	if (process.env.CI) args.unshift('--no-sandbox');
-	const chrome = spawn(findChrome(), args, { stdio: 'ignore' });
+	const start = () => spawn(findChrome(), args, { stdio: 'ignore' });
+	const chrome = cpuAffinity ? startPinned(cpuAffinity, start) : start();
 
 	// Port 0 lets Chrome pick a free port; it writes the choice to this file.
 	const portFile = path.join(profileDir, 'DevToolsActivePort');
@@ -165,7 +167,12 @@ function connect(wsUrl) {
 	return { opened, send, onEvent, close: () => socket.close() };
 }
 
-export async function withRawChrome(run, report) {
+/**
+ * @param {(browser: { cdp: object, origin: string, workDir: string, checkAffinity: () => Promise<void> }) => Promise<any>} run
+ * @param {(where: string, message: string) => void} report
+ * @param {{ cpuAffinity?: string | null }} [options] A hex mask from resolveCpuAffinity, or null.
+ */
+export async function withRawChrome(run, report, { cpuAffinity = null } = {}) {
 	const workDir = await mkdtemp(path.join(tmpdir(), 'chive-chrome-'));
 	let server;
 	let chrome;
@@ -173,11 +180,16 @@ export async function withRawChrome(run, report) {
 	try {
 		server = await startServer(report);
 		const origin = `http://127.0.0.1:${server.address().port}`;
-		const launched = await launchChrome(path.join(workDir, 'profile'));
+		const launched = await launchChrome(path.join(workDir, 'profile'), cpuAffinity);
 		chrome = launched.chrome;
 		cdp = connect(launched.wsUrl);
 		await cdp.opened;
-		return await run({ cdp, origin, workDir });
+		// Throws if any Chrome process runs outside the requested processors.
+		const checkAffinity = async () => {
+			if (cpuAffinity) checkChromeAffinity(await chromeAffinities(cdp), cpuAffinity);
+		};
+		await checkAffinity();
+		return await run({ cdp, origin, workDir, checkAffinity });
 	} finally {
 		await cdp?.send('Browser.close').catch(() => {});
 		cdp?.close();

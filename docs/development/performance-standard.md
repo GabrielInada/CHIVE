@@ -67,6 +67,30 @@ chart results also include heap and DOM counts.
 The physical refresh rate is `null` when omitted. The idle frame rate
 estimated from headless Chrome is a separate observation. Both files stay local.
 
+### Hybrid CPUs
+
+Some laptop CPUs mix fast performance cores with slower efficiency cores.
+Windows can move Chrome between them from one page to the next, so the
+same code runs at two speeds. On an i5-1235U, filter apply at 100 rows
+took about 90 ms or about 200 ms with no change in code. The Windows power
+mode did not change this; pinning Chrome did
+([measurements](https://github.com/GabrielInada/CHIVE/issues/380)).
+
+On Windows, `--cpu-affinity` runs Chrome on chosen logical processors.
+`performance` selects the fastest core class that Windows reports. A
+hexadecimal mask selects processors by number, so `0xF` means 0 to 3.
+
+```sh
+npm run bench -- --interactions filter --sizes 100 --cpu-affinity performance
+```
+
+The runner starts Chrome with the mask and checks every Chrome process
+when it opens and again at the end. A process outside the mask stops the
+run before it starts. At the end, the report keeps the measurements, records
+the problem as `cpuAffinityLost` and exits with a nonzero status. The mask
+is part of the machine profile, so compare and combine only runs that used
+the same setting.
+
 ### Matched variations
 
 Use `--datasets` to measure how changing one property affects a workload.
@@ -300,8 +324,8 @@ generation commands, profiles and integrity checks.
 Run each case in a fresh page, first at native speed and separately on
 the same machine with [4× CPU throttling](https://developer.chrome.com/blog/devtools-grounded-real-world).
 The GPU stays the same, which matters for 3D scatter. Record the commit,
-date, CPU model and core count, RAM, OS, Chrome version, display refresh
-rate, chart options and dataset hash. Exclude user and host names. Collect
+date, CPU model and core count, CPU affinity, RAM, OS, Chrome version,
+display refresh rate, chart options and dataset hash. Exclude user and host names. Collect
 timings locally, outside CI.
 
 ## Rendering limits to calibrate

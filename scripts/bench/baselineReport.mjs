@@ -37,7 +37,7 @@ function phaseTable(heading, { policy, capacity, summaries, comparisons }) {
 
 export function formatBaseline({ schemaVersion, machine, exclusions = [], screening, confirmation }) {
 	if (schemaVersion !== 1 || (!screening && !confirmation)) throw new Error('Unsupported baseline format');
-	const { commit, cpu, logicalCores, ramBytes, os, chrome, displayRefreshHz, viewport } = machine;
+	const { commit, cpu, logicalCores, cpuAffinity = null, ramBytes, os, chrome, displayRefreshHz, viewport } = machine;
 	const dates = new Set();
 	for (const phase of [screening, confirmation].filter(Boolean)) {
 		for (const run of [phase, ...phase.comparisons]) {
@@ -49,6 +49,7 @@ export function formatBaseline({ schemaVersion, machine, exclusions = [], screen
 		`Measured commit \`${commit}\` on ${[...dates].sort().join(', ')} (UTC).`,
 		`${cpu}, ${logicalCores} logical cores, ${(ramBytes / 2 ** 30).toFixed(1)} GiB RAM, ${os}.`,
 		`${chrome}, ${viewport.width} × ${viewport.height} viewport, ${displayRefreshHz} Hz display.`,
+		...(cpuAffinity ? [`Chrome ran on the logical processors in CPU affinity mask ${cpuAffinity}.`] : []),
 		...exclusions.map(({ chart, date }) => `Measurements of ${chart} from the run started ${date} are excluded.`), '',
 		'The [baseline JSON](performance-baseline.json) records the synthetic inputs, settings and measurements.',
 		'Capacity is the largest tested core row count that passed each target independently.',
