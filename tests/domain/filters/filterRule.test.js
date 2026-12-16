@@ -331,7 +331,8 @@ describe('getNumericFilterDomain', () => {
     ['the most decimals seen anywhere', [1.5, 2.25, 3.125, 4], { min: 1.5, max: 4, step: 0.001 }],
     ['small exponent notation', [1e-7, 2.5e-7], { min: 1e-7, max: 2.5e-7, step: 1e-8 }],
     ['large exponent notation', [1e21, 2.5e21], { min: 1e21, max: 2.5e21, step: 1 }],
-    ['an inexact float sum', [0.1 + 0.2, 1], { min: 0.30000000000000004, max: 1, step: 1e-17 }],
+    // V8 in Node 22 rounds 10 ** -17 one unit below the literal 1e-17, so expect the expression.
+    ['an inexact float sum', [0.1 + 0.2, 1], { min: 0.30000000000000004, max: 1, step: 10 ** -17 }],
     ['negative decimals', [-0.75, -1.5], { min: -1.5, max: -0.75, step: 0.01 }],
     ['only finite numbers', [NaN, null, '7', Infinity, 2.5], { min: 2.5, max: 2.5, step: 0.1 }],
   ])('derives bounds and step from %s', (_name, values, expected) => {
