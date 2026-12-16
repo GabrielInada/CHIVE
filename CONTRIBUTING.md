@@ -84,6 +84,15 @@ Before opening a PR, check that:
 - PRs target `develop`, never `main` directly. The only thing that lands on `main` is a merge from `develop` after it has been tested.
 - Keep PRs scoped; if you discover unrelated cleanup, open a separate branch.
 
+## Releases
+
+Every promotion from `develop` to `main` is a release, tagged `vX.Y.Z` on `main`. The labels of the pull requests merged since the last tag set the version: below 1.0.0, `feature` or `breaking` bumps the minor and anything else bumps the patch. From 1.0.0, `breaking` bumps the major. 1.0.0 itself is set by hand after a recorded decision.
+
+1. On a branch from `develop`, run `npm run release:prepare`. It writes the next version to `package.json`, `package-lock.json` and `CITATION.cff` and lists the pull requests it counted.
+2. Open it as `chore: prepare release X.Y.Z` into `develop` and merge it.
+3. Open the promotion PR from `develop` to `main`. The "Release version" check recomputes the version and fails if a file disagrees, for example when another PR merged after step 1. Run step 1 again in that case.
+4. Merging the promotion tags the version and publishes the release with notes generated from [.github/release.yml](.github/release.yml). A file in [.github/release-notes/](.github/release-notes/) named after the tag replaces the generated notes. The workflow refuses a tag that already exists.
+
 ## Code conventions
 
 - **CSS class names use English kebab-case:** `.panel-`, `.table-`, `.chart-`, modifiers like `.active`, `.loaded`, `.empty`

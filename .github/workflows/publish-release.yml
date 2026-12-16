@@ -1,0 +1,32 @@
+name: Publish release
+
+# Every push to main is a promotion. Tag the version in package.json and
+# publish its release; refuse a tag that already exists. Nothing is pushed.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Publish release
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      - name: Tag and publish
+        run: node scripts/release/publishRelease.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}

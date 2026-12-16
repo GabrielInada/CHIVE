@@ -1,0 +1,35 @@
+name: Release version
+
+# A promotion into main must carry the version computed from the labels of the
+# pull requests merged since the last tag. npm run release:prepare writes it.
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+
+jobs:
+  version:
+    name: Release version
+    runs-on: ubuntu-latest
+
+    steps:
+      # The head commit, not the merge preview, so the first-parent history is develop's.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      - name: Check the version
+        run: node scripts/release/checkVersion.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
