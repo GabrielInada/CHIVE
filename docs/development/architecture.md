@@ -144,7 +144,9 @@ For a committed column-selection change:
 4. The render coordinator schedules the workspace and controls regions.
 5. A single animation-frame flush reads current state, derives the active
    dataset's shown dataset once (`domain/datasets/shownDataset.js`), and renders
-   those regions from it; a synchronous burst is coalesced.
+   those regions from it; a synchronous burst is coalesced. The controls region
+   draws only on the Charts tab, where its sidebar is visible; opening that tab
+   writes `activeTab`, which schedules the region again.
 
 Other render paths are intentionally different:
 

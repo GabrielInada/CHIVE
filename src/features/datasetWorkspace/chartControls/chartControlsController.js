@@ -302,8 +302,8 @@ function openPickerForDataset(activeChartType, dataset, columnContext) {
 
 /**
  * Re-render the params pane of the sidebar from the shown dataset. Called by
- * `app/renderCoordinator.js` after every state change that could affect
- * sidebar contents, with the value the render pass derived.
+ * `app/renderCoordinator.js` on the Charts tab after every state change that
+ * could affect sidebar contents, with the value the render pass derived.
  *
  * Renders:
  *   - Empty state if no dataset or no visible columns.

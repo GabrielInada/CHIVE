@@ -306,10 +306,14 @@ function renderActiveDatasetWorkspace(shown, previewRows) {
 }
 
 /**
+ * The controls sidebar is visible only on the Charts tab, so other tabs skip
+ * the rebuild. Opening the Charts tab writes `activeTab`, which schedules this
+ * region and builds the sidebar from current state.
+ *
  * @param {ShownDataset | null} shown
  */
 function renderChartControlsView(shown) {
-	if (!shown) return;
+	if (!shown || shown.dataset.chartConfig?.activeTab !== 'charts') return;
 	renderChartControlsSidebar(shown);
 }
 
