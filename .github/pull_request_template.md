@@ -21,6 +21,19 @@ Refs #123
 
 <!-- The raw-static smoke test is required for changes to imports, workers, assets, deployment, or runtime dependency loading. Otherwise, explain why it is N/A. -->
 
+## Performance evidence (`perf:` PRs only)
+
+<!-- Paired rounds as described in docs/development/performance-standard.md#proven-improvements. Write N/A for other PRs. -->
+
+- Case (operation, chart, size, CPU profile, metric):
+- Median new/old ratio and interval (second smallest to second largest):
+- Rounds faster by more than t:
+- t and its calibration date:
+- Order scheme:
+- Old and new commits:
+- Chrome version and CPU affinity:
+- Command or script:
+
 ## Screenshots or recordings
 
 <!-- Attach screenshots or recordings for UI changes. Otherwise, write N/A and explain why. -->

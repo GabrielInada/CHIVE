@@ -263,6 +263,72 @@ Explain the reason for the update in the pull request. Include the
 capacity changes from the Markdown diff and flag changes in measurement
 conditions. Keep raw reports and generated CSVs under `bench-results/`.
 
+### Baseline policy
+
+Refresh the published baseline at each minor release that contains a
+`performance` pull request, and always at 1.0.0. Once a baseline is
+published, each release note links the current baseline and the CHIVE
+version it measured. A paired regression check against the previous
+release follows when the harness can run paired commits
+([#373](https://github.com/GabrielInada/CHIVE/issues/373)).
+
+## Proven improvements
+
+A `perf:` pull request claims an improvement only when paired rounds
+prove it, as [ADR-005](../decisions/005-paired-performance-claims.md)
+decides. Capacity runs answer a different question: whether a size meets
+a target.
+
+### Choose the case
+
+Declare the case before the first run: operation, chart, size, CPU
+profile and metric. Measure where the change acts. A change whose saving
+grows with the data shows best at a large size. A change that saves a
+fixed amount of work shows best in a metric that measures that work,
+such as the synchronous render step, because a larger case dilutes it.
+
+Times that end at a painted frame, such as the response to a click, move
+in steps of one frame: 16.7 ms at 60 Hz. Event Timing rounds to 8 ms.
+Below about ten frames, 170 ms at 60 Hz, one frame is more than 10% of
+the result, over twice the 5% threshold floor. Use a continuous metric or a
+larger case there. A result holds for the case measured. Show a change
+claimed as general on at least two sizes or dataset variations.
+
+### Run the rounds
+
+Use one machine on AC power with other programs closed. On a hybrid CPU,
+[pin Chrome](#hybrid-cpus) with `--cpu-affinity performance` for every run.
+Calibrate first: run the protocol with one commit in both arms and take
+t as the larger of 5% and that run's widest excursion. Repeat the
+calibration when the machine, its power or affinity settings, or the
+Chrome major version changes.
+
+Then run ten rounds. Each round measures the old and new commits once
+each in fresh browser contexts, in random order, with each commit first
+in five rounds. Run one excluded warm-up of each commit before the first
+round. Until the harness runs paired commits, alternate by hand within
+one Chrome session, for example with the old commit checked out in a
+`git worktree` and served separately.
+
+### Decide
+
+For each round, divide the new time by the old time. Sort the ten ratios.
+
+| Result | Rule |
+|---|---|
+| Proven improvement | The second largest ratio is below 1 − t: at least 9 of 10 rounds faster by more than t |
+| Proven regression | The second smallest ratio is above 1 + t |
+| Promising | 5 of 5 rounds faster by more than t in a screening run; confirm in a separate run of ten |
+| Inconclusive | Neither; one extension to 20 rounds needing 16 wins is allowed only if declared before the first run |
+
+Report the median ratio with the interval from the second smallest to
+the second largest ratio. In the pull request, fill in the performance
+evidence section of the template: case, CPU profile, metric, median
+ratio, interval, wins out of rounds, t and its calibration date, order
+scheme, both commits, Chrome version, CPU affinity and the command or
+script used. Say "no proven change" when the rule is not met, and keep
+the measurements.
+
 ## What to measure
 
 Report capacity for each chart, operation, profile and rendering mode.
