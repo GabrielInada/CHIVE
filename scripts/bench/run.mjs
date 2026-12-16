@@ -4,6 +4,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { arch, cpus, release, totalmem, type } from 'node:os';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
+import { resolveCpuAffinity } from '../lib/cpuAffinity.mjs';
 import { withRawChrome } from '../lib/rawChrome.mjs';
 import { measureChart } from './chart.mjs';
 import { selectCharts } from './chartCases.mjs';
@@ -17,7 +18,7 @@ import { formatReport, runSeries } from './results.mjs';
 import { formatTrialReport } from './trialReport.mjs';
 import { analyzeTrials, trialPlan } from './trials.mjs';
 
-function environment(refreshHz) {
+function environment(refreshHz, cpuAffinity) {
 	const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
 	const processors = cpus();
 	return {
@@ -26,6 +27,7 @@ function environment(refreshHz) {
 		dirty: Boolean(git('status', '--porcelain')),
 		cpu: processors[0]?.model,
 		logicalCores: processors.length,
+		cpuAffinity,
 		ramBytes: totalmem(),
 		os: `${type()} ${release()} ${arch()}`,
 		displayRefreshHz: refreshHz,
@@ -66,6 +68,7 @@ async function main() {
 		'preview-ms': { type: 'string' },
 		trials: { type: 'string' },
 		'refresh-hz': { type: 'string' },
+		'cpu-affinity': { type: 'string' },
 		help: { type: 'boolean' },
 	} });
 	if (values.help) {
@@ -75,6 +78,7 @@ async function main() {
 		console.log('  [--datasets core|all|categories|name,name] Use the core series by default or compare variations with matching controls.');
 		console.log('See scripts/bench/datagen/README.md for dataset names. Without --charts or --interactions the runner measures CSV loading.');
 		console.log('Use 1 trial for exploration (default), 5 for screening or 10 for confirmation. Repeated runs add one warm-up per case.');
+		console.log('  [--cpu-affinity performance|0xF] Windows only: run Chrome on the fastest core class or on the logical processors in a hex mask.');
 		return;
 	}
 	const directory = path.resolve(values['data-dir']);
@@ -82,11 +86,12 @@ async function main() {
 	const policy = trialPlan(values.trials);
 	const sizes = values.sizes?.split(',').map(Number);
 	const refreshHz = values['refresh-hz'] === undefined ? null : Number(values['refresh-hz']);
+	const cpuAffinity = resolveCpuAffinity(values['cpu-affinity'], { logicalCores: cpus().length });
 	if (refreshHz !== null && (!Number.isFinite(refreshHz) || refreshHz <= 0)) throw new Error('Expected a positive --refresh-hz');
 	const data = values.datasets === 'core'
 		? { inputs: await loadCoreInputs(directory, sizes) }
 		: await loadComparisonInputs(directory, selectComparisons(values.datasets, plan.targets), sizes);
-	const machine = environment(refreshHz);
+	const machine = environment(refreshHz, cpuAffinity);
 	const problems = [];
 	const cases = await withRawChrome(async browser => {
 		machine.chrome = (await browser.cdp.send('Browser.getVersion')).product;
@@ -101,9 +106,13 @@ async function main() {
 			if (problems.length) throw new Error(problems.join(', '));
 			return result;
 		};
-		if (data.comparisons) return runComparisons(data, measure, policy);
-		return plan.run(data.inputs.files, measure, policy);
-	}, (where, message) => problems.push(`${where} ${message}`));
+		const results = data.comparisons
+			? await runComparisons(data, measure, policy)
+			: await plan.run(data.inputs.files, measure, policy);
+		// Keep the measurements if Chrome lost its pinning; the report records it.
+		await browser.checkAffinity().catch(error => { machine.cpuAffinityLost = error.message; });
+		return results;
+	}, (where, message) => problems.push(`${where} ${message}`), { cpuAffinity });
 
 	const run = { machine, ...data, cases, policy, ...analyzeTrials(cases, policy) };
 	if (data.comparisons) run.differences = compareTrials(data.comparisons, run.summaries);
@@ -114,7 +123,8 @@ async function main() {
 	await writeFile(`${output}.json`, JSON.stringify(run, null, 4) + '\n');
 	await writeFile(`${output}.md`, report);
 	console.log(`\n${report}\nWrote ${output}.json and ${output}.md`);
-	if (cases.some(item => item.error)) process.exitCode = 1;
+	if (machine.cpuAffinityLost) console.error(machine.cpuAffinityLost);
+	if (cases.some(item => item.error) || machine.cpuAffinityLost) process.exitCode = 1;
 }
 
 main().catch(error => {

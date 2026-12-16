@@ -6,17 +6,22 @@ const text = value => typeof value === 'string' && value.trim() && !/[\r\n]/.tes
 // Publish only the machine fields specified in the standard. Dates belong to the individual runs.
 export function machineProfile(machine) {
 	if (machine?.dirty !== false) throw new Error('Use reports from a clean working tree');
-	const { commit, date, cpu, logicalCores, ramBytes, os, chrome, displayRefreshHz, viewport } = machine;
+	if (machine.cpuAffinityLost) throw new Error('Use reports where Chrome kept its CPU affinity');
+	const { commit, date, cpu, logicalCores, ramBytes, os, chrome, displayRefreshHz, viewport, cpuAffinity = null } = machine;
 	if (!text(commit) || !/^[a-f0-9]{40}$/.test(commit) || !text(date) || new Date(date).toJSON() !== date) {
 		throw new Error('Missing or invalid commit or measurement date');
 	}
 	if (!Number.isFinite(displayRefreshHz) || displayRefreshHz <= 0) throw new Error('Measure with --refresh-hz');
+	if (cpuAffinity !== null && !/^0x[0-9a-f]+$/.test(cpuAffinity)) throw new Error('Invalid CPU affinity');
 	const { width, height, deviceScaleFactor, mobile } = viewport ?? {};
 	if (![cpu, os, chrome].every(text) || ![logicalCores, ramBytes, width, height].every(positive)
 		|| !Number.isFinite(deviceScaleFactor) || deviceScaleFactor <= 0 || typeof mobile !== 'boolean') {
 		throw new Error('Incomplete benchmark machine profile');
 	}
-	return { commit, cpu, logicalCores, ramBytes, os, chrome, displayRefreshHz, viewport: { width, height, deviceScaleFactor, mobile } };
+	return {
+		commit, cpu, logicalCores, cpuAffinity, ramBytes, os, chrome, displayRefreshHz,
+		viewport: { width, height, deviceScaleFactor, mobile },
+	};
 }
 
 function fileProfile(dataset, columns, { file, rows, bytes, sha256, profile }) {
