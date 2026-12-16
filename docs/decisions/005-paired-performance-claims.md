@@ -54,9 +54,8 @@ types need Chrome pinned to one core type. The
 [performance standard](../development/performance-standard.md#proven-improvements)
 describes how to choose the case, metric and settings.
 
-Until the harness runs paired commits
-([#373](https://github.com/GabrielInada/CHIVE/issues/373)), rounds are run
-by hand with the same protocol. Earlier results that alternated blocks of
+The benchmark runner runs the rounds with `--compare` since
+[#373](https://github.com/GabrielInada/CHIVE/issues/373). Earlier results that alternated blocks of
 old and new trials, such as [#372](https://github.com/GabrielInada/CHIVE/pull/372),
 count as strong evidence, not as proven improvements.
 

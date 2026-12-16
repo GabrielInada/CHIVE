@@ -5,7 +5,7 @@ import { chartModes } from './chartResults.mjs';
 import { compareTrials, selectComparisons } from './comparisons.mjs';
 import { selectInteractions } from './interactionResults.mjs';
 import { CPU_RATES } from './results.mjs';
-import { analyzeTrials, completedTrial, distribution, METRICS, seriesKey, trialPlan } from './trials.mjs';
+import { analyzeTrials, completedTrial, distribution, METRICS, seriesKey, stepTotal, trialPlan } from './trials.mjs';
 
 const interactionTargets = selectInteractions('all');
 const charts = selectCharts('all');
@@ -111,15 +111,9 @@ function stopInfo(item) {
 }
 
 function stepTimings(attempts) {
-	// A filter can run inside a render. Sum only repeated calls to the same step within a trial.
 	const steps = {};
 	for (const name of ['ingest', 'persist', 'filter', 'render']) {
-		const totals = attempts.map(item => {
-			const calls = item.observation?.measures?.filter(entry => entry.name === `chive:${name}`);
-			if (!calls?.length) return null;
-			return calls.reduce((sum, entry) => sum + entry.duration, 0);
-		});
-		const stats = distribution(totals);
+		const stats = distribution(attempts.map(item => stepTotal(item, name)));
 		if (stats) steps[name] = stats;
 	}
 	return steps;

@@ -33,11 +33,18 @@ export const METRICS = [
 	'jsHeapUsedBytes', 'nodes',
 ];
 
+/** Total time of one app step in a trial. A filter can run inside a render, so steps are summed by name. */
+export function stepTotal(item, name) {
+	const calls = item.observation?.measures?.filter(entry => entry.name === `chive:${name}`);
+	if (!calls?.length) return null;
+	return calls.reduce((sum, entry) => sum + entry.duration, 0);
+}
+
 export function completedTrial(item, metric) {
 	return item.trial !== 0 && !item.error && !Number.isFinite(item.promptMs) && Number.isFinite(item[metric]);
 }
 
-function targetFor({ chart, operation }) {
+export function targetFor({ chart, operation }) {
 	if (!operation) return { metric: chart ? 'renderMs' : 'loadMs', limit: 1000 };
 	if (DISCRETE_EVENTS[operation]) return { metric: 'responseMs', limit: 100 };
 	return { metric: 'maxFrameMs', limit: DROPPED_FRAME_MS };
@@ -63,7 +70,7 @@ function validateAttempts(batch, plan) {
 	}
 }
 
-function seriesFields({ dataset, chart, operation, mode, rate, previewMs }) {
+export function seriesFields({ dataset, chart, operation, mode, rate, previewMs }) {
 	return {
 		...(dataset && { dataset }), ...(chart && { chart, mode }), ...(operation && { operation }), rate,
 		...(previewMs !== undefined && { previewMs }),

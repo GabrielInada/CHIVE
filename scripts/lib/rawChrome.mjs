@@ -10,7 +10,7 @@ import { fileURLToPath, URL } from 'node:url';
 import { RUNTIME_FILE_SET } from '../runtime-manifest.mjs';
 import { checkChromeAffinity, chromeAffinities, startPinned } from './cpuAffinity.mjs';
 
-const ROOT = fileURLToPath(new URL('../../', import.meta.url));
+export const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 export const STEP_TIMEOUT_MS = 30_000;
 export const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -31,7 +31,7 @@ const MIME_TYPES = {
 
 // --- Static server -----------------------------------------------------------
 
-function resolveRuntimePath(urlPath) {
+function resolveRuntimePath(urlPath, root) {
 	let relative;
 	try {
 		relative = decodeURIComponent(urlPath.split('?')[0]).replace(/^\/+/, '');
@@ -43,12 +43,13 @@ function resolveRuntimePath(urlPath) {
 	const normalized = path.posix.normalize(relative);
 	const [top] = normalized.split('/');
 	if (normalized.startsWith('..') || !RUNTIME_FILE_SET.includes(top)) return null;
-	return path.join(ROOT, normalized);
+	return path.join(root, normalized);
 }
 
-export async function startServer(report) {
+/** Serve the runtime files of a checkout. The default is this repository's working tree. */
+export async function startServer(report, root = ROOT) {
 	const server = createServer(async (req, res) => {
-		const file = resolveRuntimePath(req.url || '/');
+		const file = resolveRuntimePath(req.url || '/', root);
 		const info = file && await stat(file).catch(() => null);
 		if (!info?.isFile()) {
 			// The favicon request is the browser's own, not the app's.

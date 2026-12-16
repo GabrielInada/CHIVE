@@ -20,11 +20,12 @@ export function chartModes(chart) {
 	return getRenderLimits()[chart] ? ['automatic', 'full'] : ['automatic'];
 }
 
+export const chartVariants = chart => chartModes(chart).map(mode => ({ chart, mode }));
+
 export async function runCharts(files, charts, measure, plan) {
 	const cases = [];
 	for (const chart of charts) {
-		const variants = chartModes(chart).map(mode => ({ chart, mode }));
-		cases.push(...await runSeries(files, measure, variants, plan));
+		cases.push(...await runSeries(files, measure, chartVariants(chart), plan));
 	}
 	return cases;
 }
