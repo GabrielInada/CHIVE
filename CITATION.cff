@@ -16,3 +16,5 @@ abstract: >-
 repository-code: "https://github.com/GabrielInada/CHIVE"
 url: "https://apps.roberto.eti.br/chive/"
 license: MIT
+version: 0.0.1
+date-released: 2026-12-16
